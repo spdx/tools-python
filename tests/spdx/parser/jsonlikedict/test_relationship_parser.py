@@ -6,9 +6,13 @@ from unittest import TestCase
 import pytest
 
 from spdx_tools.spdx.constants import DOCUMENT_SPDX_ID
-from spdx_tools.spdx.model import Relationship, RelationshipType, SpdxNoAssertion
+from spdx_tools.spdx.model import Relationship, RelationshipType, SpdxNoAssertion, SpdxNone
 from spdx_tools.spdx.parser.error import SPDXParsingError
-from spdx_tools.spdx.parser.jsonlikedict.relationship_parser import RelationshipParser
+from spdx_tools.spdx.parser.jsonlikedict.relationship_parser import (
+    RelationshipParser,
+    relationship_key,
+    relationship_keys,
+)
 
 
 def test_parse_relationship():
@@ -213,3 +217,89 @@ def test_parse_has_files_without_duplicating_relationships(has_files, existing_r
 
     assert len(relationships) == len(contains_relationships)
     TestCase().assertCountEqual(relationships, contains_relationships)
+
+
+@pytest.mark.parametrize(
+    "first,second,expect_same_key",
+    [
+        # the comment is not part of the identity of a relationship
+        (
+            Relationship(DOCUMENT_SPDX_ID, RelationshipType.DESCRIBES, "SPDXRef-Package", comment="comment"),
+            Relationship(DOCUMENT_SPDX_ID, RelationshipType.DESCRIBES, "SPDXRef-Package"),
+            True,
+        ),
+        (
+            Relationship(DOCUMENT_SPDX_ID, RelationshipType.DESCRIBES, "SPDXRef-Package"),
+            Relationship(DOCUMENT_SPDX_ID, RelationshipType.CONTAINS, "SPDXRef-Package"),
+            False,
+        ),
+        (
+            Relationship(DOCUMENT_SPDX_ID, RelationshipType.DESCRIBES, "SPDXRef-Package"),
+            Relationship("SPDXRef-Package", RelationshipType.DESCRIBES, DOCUMENT_SPDX_ID),
+            False,
+        ),
+        (
+            Relationship(DOCUMENT_SPDX_ID, RelationshipType.DESCRIBES, SpdxNone()),
+            Relationship(DOCUMENT_SPDX_ID, RelationshipType.DESCRIBES, SpdxNone()),
+            True,
+        ),
+        # SpdxNone() must not collide with the literal string "NONE", nor with SpdxNoAssertion()
+        (
+            Relationship(DOCUMENT_SPDX_ID, RelationshipType.DESCRIBES, SpdxNone()),
+            Relationship(DOCUMENT_SPDX_ID, RelationshipType.DESCRIBES, "NONE"),
+            False,
+        ),
+        (
+            Relationship(DOCUMENT_SPDX_ID, RelationshipType.DESCRIBES, SpdxNone()),
+            Relationship(DOCUMENT_SPDX_ID, RelationshipType.DESCRIBES, SpdxNoAssertion()),
+            False,
+        ),
+    ],
+)
+def test_relationship_key_matches_equality_without_comment(first, second, expect_same_key):
+    # the deduplication during parsing relies on this key behaving like __eq__ with the comment stripped
+    assert (relationship_key(first) == relationship_key(second)) == expect_same_key
+    assert (relationship_key(first) in relationship_keys([second])) == expect_same_key
+
+
+def test_check_if_relationship_exists_accepts_list_and_set():
+    relationship_parser = RelationshipParser()
+    existing = [Relationship("SPDXRef-Package", RelationshipType.CONTAINS, "SPDXRef-File")]
+    contains = Relationship("SPDXRef-Package", RelationshipType.CONTAINS, "SPDXRef-File")
+    contained_by = Relationship("SPDXRef-File", RelationshipType.CONTAINED_BY, "SPDXRef-Package")
+    unrelated = Relationship("SPDXRef-Package", RelationshipType.CONTAINS, "SPDXRef-OtherFile")
+
+    for existing_relationships in (existing, relationship_keys(existing)):
+        assert relationship_parser.check_if_relationship_exists(contains, existing_relationships)
+        # the inverted relationship counts as existing, too
+        assert relationship_parser.check_if_relationship_exists(contained_by, existing_relationships)
+        assert not relationship_parser.check_if_relationship_exists(unrelated, existing_relationships)
+
+
+def test_parse_all_relationships_deduplicates_has_files_against_document_describes():
+    relationship_parser = RelationshipParser()
+    document_dict = {
+        "SPDXID": DOCUMENT_SPDX_ID,
+        "documentDescribes": ["SPDXRef-Package"],
+        "packages": [{"SPDXID": "SPDXRef-Package", "hasFiles": ["SPDXRef-File", "SPDXRef-File"]}],
+        "relationships": [
+            {
+                "spdxElementId": "SPDXRef-Package",
+                "relatedSpdxElement": "SPDXRef-File",
+                "relationshipType": "CONTAINS",
+                "comment": "This relationship has a comment.",
+            }
+        ],
+    }
+
+    relationships = relationship_parser.parse_all_relationships(document_dict)
+
+    assert relationships == [
+        Relationship(
+            "SPDXRef-Package",
+            RelationshipType.CONTAINS,
+            "SPDXRef-File",
+            comment="This relationship has a comment.",
+        ),
+        Relationship(DOCUMENT_SPDX_ID, RelationshipType.DESCRIBES, "SPDXRef-Package"),
+    ]

@@ -2,14 +2,14 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-from beartype.typing import List, Optional
+from beartype.typing import List, Optional, Set
 
 from spdx_tools.spdx.model import Document, Snippet
 from spdx_tools.spdx.validation.license_expression_validator import (
     validate_license_expression,
     validate_license_expressions,
 )
-from spdx_tools.spdx.validation.spdx_id_validators import validate_spdx_id
+from spdx_tools.spdx.validation.spdx_id_validators import get_set_of_all_file_spdx_ids, validate_spdx_id
 from spdx_tools.spdx.validation.validation_message import SpdxElementType, ValidationContext, ValidationMessage
 
 
@@ -18,8 +18,11 @@ def validate_snippets(
 ) -> List[ValidationMessage]:
     validation_messages = []
     if document:
+        spdx_ids_in_files: Set[str] = get_set_of_all_file_spdx_ids(document)
         for snippet in snippets:
-            validation_messages.extend(validate_snippet_within_document(snippet, spdx_version, document))
+            validation_messages.extend(
+                validate_snippet_within_document(snippet, spdx_version, document, spdx_ids_in_files)
+            )
     else:
         for snippet in snippets:
             validation_messages.extend(validate_snippet(snippet, spdx_version))
@@ -28,7 +31,7 @@ def validate_snippets(
 
 
 def validate_snippet_within_document(
-    snippet: Snippet, spdx_version: str, document: Document
+    snippet: Snippet, spdx_version: str, document: Document, spdx_ids_in_files: Optional[Set[str]] = None
 ) -> List[ValidationMessage]:
     validation_messages: List[ValidationMessage] = []
     context = ValidationContext(
@@ -42,7 +45,9 @@ def validate_snippet_within_document(
     for message in messages:
         validation_messages.append(ValidationMessage(message, context))
 
-    messages: List[str] = validate_spdx_id(snippet.file_spdx_id, document, check_files=True)
+    messages: List[str] = validate_spdx_id(
+        snippet.file_spdx_id, document, check_files=True, spdx_ids_in_files=spdx_ids_in_files
+    )
     for message in messages:
         validation_messages.append(ValidationMessage(message, context))
 

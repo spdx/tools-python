@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2022 spdx contributors
 #
 # SPDX-License-Identifier: Apache-2.0
-from beartype.typing import Dict, List, Optional
+from beartype.typing import Dict, Iterable, List, Optional, Set, Tuple, Union
 
 from spdx_tools.common.typing.constructor_type_errors import ConstructorTypeErrors
 from spdx_tools.spdx.model import Relationship, RelationshipType
@@ -17,6 +17,36 @@ from spdx_tools.spdx.parser.parsing_functions import (
     construct_or_raise_parsing_error,
     raise_parsing_error_if_logger_has_messages,
 )
+
+# Relationships are mutable and therefore not hashable; this is the key they are deduplicated by.
+RelationshipKey = Tuple[str, RelationshipType, str]
+
+
+def relationship_key(relationship: Relationship) -> RelationshipKey:
+    # SpdxNone() and SpdxNoAssertion() are not hashable, so use their type name instead of the value itself.
+    related_spdx_element_id = relationship.related_spdx_element_id
+    return (
+        relationship.spdx_element_id,
+        relationship.relationship_type,
+        (
+            related_spdx_element_id
+            if isinstance(related_spdx_element_id, str)
+            else type(related_spdx_element_id).__name__
+        ),
+    )
+
+
+def relationship_keys(relationships: Iterable[Relationship]) -> Set[RelationshipKey]:
+    return {relationship_key(relationship) for relationship in relationships}
+
+
+def _as_relationship_keys(
+    existing_relationships: Union[Iterable[Relationship], Set[RelationshipKey]],
+) -> Set[RelationshipKey]:
+    # a list is still accepted, so that external callers keep working
+    if isinstance(existing_relationships, (set, frozenset)):
+        return existing_relationships
+    return relationship_keys(existing_relationships)
 
 
 class RelationshipParser:
@@ -35,9 +65,7 @@ class RelationshipParser:
         document_describes: List[str] = delete_duplicates_from_list(input_doc_dict.get("documentDescribes", []))
         doc_spdx_id: Optional[str] = input_doc_dict.get("SPDXID")
 
-        existing_relationships_without_comments: List[Relationship] = self.get_all_relationships_without_comments(
-            relationships
-        )
+        existing_relationship_keys: Set[RelationshipKey] = relationship_keys(relationships)
         relationships.extend(
             parse_field_or_log_error(
                 self.logger,
@@ -45,24 +73,20 @@ class RelationshipParser:
                 lambda x: self.parse_document_describes(
                     doc_spdx_id=doc_spdx_id,
                     described_spdx_ids=x,
-                    existing_relationships=existing_relationships_without_comments,
+                    existing_relationships=existing_relationship_keys,
                 ),
                 [],
             )
         )
 
         package_dicts: List[Dict] = input_doc_dict.get("packages", [])
-        existing_relationships_without_comments: List[Relationship] = self.get_all_relationships_without_comments(
-            relationships
-        )
+        existing_relationship_keys = relationship_keys(relationships)
 
         relationships.extend(
             parse_field_or_log_error(
                 self.logger,
                 package_dicts,
-                lambda x: self.parse_has_files(
-                    package_dicts=x, existing_relationships=existing_relationships_without_comments
-                ),
+                lambda x: self.parse_has_files(package_dicts=x, existing_relationships=existing_relationship_keys),
                 [],
             )
         )
@@ -110,9 +134,13 @@ class RelationshipParser:
         return relationship_type
 
     def parse_document_describes(
-        self, doc_spdx_id: str, described_spdx_ids: List[str], existing_relationships: List[Relationship]
+        self,
+        doc_spdx_id: str,
+        described_spdx_ids: List[str],
+        existing_relationships: Union[List[Relationship], Set[RelationshipKey]],
     ) -> List[Relationship]:
         logger = Logger()
+        existing_relationships = _as_relationship_keys(existing_relationships)
         describes_relationships = []
         for spdx_id in described_spdx_ids:
             try:
@@ -131,10 +159,10 @@ class RelationshipParser:
         return describes_relationships
 
     def parse_has_files(
-        self, package_dicts: List[Dict], existing_relationships: List[Relationship]
+        self, package_dicts: List[Dict], existing_relationships: Union[List[Relationship], Set[RelationshipKey]]
     ) -> List[Relationship]:
-        # assume existing relationships are stripped of comments
         logger = Logger()
+        existing_relationships = _as_relationship_keys(existing_relationships)
         contains_relationships = []
         for package in package_dicts:
             package_spdx_id: Optional[str] = package.get("SPDXID")
@@ -160,19 +188,21 @@ class RelationshipParser:
         return contains_relationships
 
     def check_if_relationship_exists(
-        self, relationship: Relationship, existing_relationships: List[Relationship]
+        self, relationship: Relationship, existing_relationships: Union[List[Relationship], Set[RelationshipKey]]
     ) -> bool:
-        # assume existing relationships are stripped of comments
-        if relationship in existing_relationships:
+        # the key ignores the comment, so the existing relationships no longer need to be stripped of theirs
+        existing_relationship_keys = _as_relationship_keys(existing_relationships)
+        if relationship_key(relationship) in existing_relationship_keys:
             return True
         relationship_inverted: Relationship = self.invert_relationship(relationship)
-        if relationship_inverted in existing_relationships:
+        if relationship_key(relationship_inverted) in existing_relationship_keys:
             return True
 
         return False
 
     @staticmethod
     def get_all_relationships_without_comments(existing_relationships: List[Relationship]) -> List[Relationship]:
+        # no longer used during parsing, kept for backwards compatibility
         relationships_without_comments = [
             Relationship(
                 relationship_type=relationship.relationship_type,
