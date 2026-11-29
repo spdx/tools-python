@@ -22,11 +22,11 @@ algorithm_length: Dict = {
     ChecksumAlgorithm.BLAKE2B_256: "64",
     ChecksumAlgorithm.BLAKE2B_384: "96",
     ChecksumAlgorithm.BLAKE2B_512: "128",
-    ChecksumAlgorithm.BLAKE3: "256,",  # at least 256 bits
+    ChecksumAlgorithm.BLAKE3: "64,",  # at least 256 bits
     ChecksumAlgorithm.MD2: "32",
     ChecksumAlgorithm.MD4: "32",
     ChecksumAlgorithm.MD5: "32",
-    ChecksumAlgorithm.MD6: "0,512",  # between 0 and 512 bits
+    ChecksumAlgorithm.MD6: "1,128",  # at most 512 bits
     ChecksumAlgorithm.ADLER32: "8",
 }
 
@@ -58,9 +58,9 @@ def validate_checksum(checksum: Checksum, parent_id: str, spdx_version: str) -> 
 
     if not re.match("^[0-9a-f]{" + algorithm_length[algorithm] + "}$", checksum.value):
         if algorithm == ChecksumAlgorithm.BLAKE3:
-            length = "at least 256"
+            length = "at least 64"
         elif algorithm == ChecksumAlgorithm.MD6:
-            length = "between 0 and 512"
+            length = "between 1 and 128"
         else:
             length = algorithm_length[algorithm]
         validation_messages.append(

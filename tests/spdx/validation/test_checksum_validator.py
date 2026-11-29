@@ -61,6 +61,8 @@ from tests.spdx.fixtures import checksum_fixture
             ChecksumAlgorithm.MD6,
             "af1eec2a1b18886c3f3cc244349d91d8d4c41ce30a517d6ce9d79c8c17bb4b660d7f61beb7018b3924c6b8f96549fa39",
         ),
+        Checksum(ChecksumAlgorithm.MD6, "a" * 128),
+        Checksum(ChecksumAlgorithm.BLAKE3, "aa5b89d0b7005cbddb82b3ed835c4246dddb0a8bda7498736cb873e8646dabf2"),
         Checksum(ChecksumAlgorithm.ADLER32, "02ec0130"),
     ],
 )
@@ -130,7 +132,7 @@ def test_valid_checksum(checksum):
         ),
         (
             Checksum(ChecksumAlgorithm.BLAKE3, "af1eec2a1b18886c3f3cc244349d91d8"),
-            "value of ChecksumAlgorithm.BLAKE3 must consist of at least 256 lowercase hexadecimal digits, but is: af1e"
+            "value of ChecksumAlgorithm.BLAKE3 must consist of at least 64 lowercase hexadecimal digits, but is: af1e"
             "ec2a1b18886c3f3cc244349d91d8 (length: 32 digits)",
         ),
         (
@@ -158,13 +160,24 @@ def test_valid_checksum(checksum):
                 "5faa79b63f983341bea41183582b8863d952f6ac3e1cdfe0189967a13006857d3b9985174bf67239874dcec4cbbc983949617"
                 "9feafed5",
             ),
-            "value of ChecksumAlgorithm.MD6 must consist of between 0 and 512 lowercase hexadecimal digits, but is: "
+            "value of ChecksumAlgorithm.MD6 must consist of between 1 and 128 lowercase hexadecimal digits, but is: "
             "a872cac2efd29ed2ad8b5faa79b63f983341bea41183582b8863d952f6ac3e1cdfe0189967a13006857d3b9985174bf67239874dc"
             "ec4cbbc9839496179feafeda872cac2efd29ed2ad8b5faa79b63f983341bea41183582b8863d952f6ac3e1cdfe0189967a1300685"
             "7d3b9985174bf67239874dcec4cbbc9839496179feafeda872cac2efd29ed2ad8b5faa79b63f983341bea41183582b8863d952f6a"
             "c3e1cdfe0189967a13006857d3b9985174bf67239874dcec4cbbc9839496179feafeda872cac2efd29ed2ad8b5faa79b63f983341"
             "bea41183582b8863d952f6ac3e1cdfe0189967a13006857d3b9985174bf67239874dcec4cbbc9839496179feafed5 "
             "(length: 513 digits)",
+        ),
+        (
+            Checksum(ChecksumAlgorithm.MD6, ""),
+            "value of ChecksumAlgorithm.MD6 must consist of between 1 and 128 lowercase hexadecimal digits, but is: "
+            " (length: 0 digits)",
+        ),
+        (
+            Checksum(ChecksumAlgorithm.MD6, "a" * 129),
+            "value of ChecksumAlgorithm.MD6 must consist of between 1 and 128 lowercase hexadecimal digits, but is: "
+            + "a" * 129
+            + " (length: 129 digits)",
         ),
         (
             Checksum(ChecksumAlgorithm.ADLER32, "af1eec2a1b18886c3f3cc244349d91d8"),
