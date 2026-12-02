@@ -2,8 +2,9 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 import hashlib
+import zlib
 
-from beartype.typing import List, Optional, Type, Union
+from beartype.typing import Dict, List, Optional, Type, Union
 
 from spdx_tools.spdx.model import (
     ChecksumAlgorithm,
@@ -77,10 +78,31 @@ def calculate_package_verification_code(files: List[File]) -> PackageVerificatio
     return PackageVerificationCode(value)
 
 
+_BLAKE2B_DIGEST_SIZES: Dict[ChecksumAlgorithm, int] = {
+    ChecksumAlgorithm.BLAKE2B_256: 32,
+    ChecksumAlgorithm.BLAKE2B_384: 48,
+    ChecksumAlgorithm.BLAKE2B_512: 64,
+}
+
+
 def calculate_file_checksum(file_name: str, hash_algorithm=ChecksumAlgorithm.SHA1) -> str:
     BUFFER_SIZE = 65536
 
-    file_hash = hashlib.new(hash_algorithm.name.lower())
+    if hash_algorithm == ChecksumAlgorithm.ADLER32:
+        adler_value = 1
+        with open(file_name, "rb") as file_handle:
+            while True:
+                data = file_handle.read(BUFFER_SIZE)
+                if not data:
+                    break
+                adler_value = zlib.adler32(data, adler_value)
+        return f"{adler_value & 0xFFFFFFFF:08x}"
+
+    if hash_algorithm in _BLAKE2B_DIGEST_SIZES:
+        file_hash = hashlib.blake2b(digest_size=_BLAKE2B_DIGEST_SIZES[hash_algorithm])
+    else:
+        file_hash = hashlib.new(hash_algorithm.name.lower())
+
     with open(file_name, "rb") as file_handle:
         while True:
             data = file_handle.read(BUFFER_SIZE)
