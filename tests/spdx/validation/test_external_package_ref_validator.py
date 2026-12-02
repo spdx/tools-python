@@ -75,6 +75,8 @@ from spdx_tools.spdx.validation.validation_message import SpdxElementType, Valid
         ),
         (ExternalPackageRefCategory.PACKAGE_MANAGER, "purl", "pkg:npm/%40angular/animation@12.3.1"),
         (ExternalPackageRefCategory.PACKAGE_MANAGER, "purl", "pkg:nuget/EnterpriseLibrary.Common@6.0.1304"),
+        (ExternalPackageRefCategory.PACKAGE_MANAGER, "purl", "pkg:generic/foo"),
+        (ExternalPackageRefCategory.PACKAGE_MANAGER, "purl", "pkg:npm/%40angular/animation"),
         (
             ExternalPackageRefCategory.PACKAGE_MANAGER,
             "purl",
@@ -225,6 +227,69 @@ def test_invalid_external_package_ref_types(category, reference_type, locator, e
             "pkg:npm@12.3.1",
             f'externalPackageRef locator of type "purl" must conform with the regex {PURL_REGEX}, '
             f"but is: pkg:npm@12.3.1",
+        ),
+        (
+            ExternalPackageRefCategory.PACKAGE_MANAGER,
+            "purl",
+            "pkg:generic/Apache Tomcat@10.1.33",
+            f'externalPackageRef locator of type "purl" must conform with the regex {PURL_REGEX}, '
+            f"but is: pkg:generic/Apache Tomcat@10.1.33",
+        ),
+        (
+            ExternalPackageRefCategory.PACKAGE_MANAGER,
+            "purl",
+            "pkg:pypi/@2.32.3",
+            f'externalPackageRef locator of type "purl" must conform with the regex {PURL_REGEX}, '
+            f"but is: pkg:pypi/@2.32.3",
+        ),
+        (
+            ExternalPackageRefCategory.PACKAGE_MANAGER,
+            "purl",
+            "pkg:123/requests@2.32.3",
+            f'externalPackageRef locator of type "purl" must conform with the regex {PURL_REGEX}, '
+            f"but is: pkg:123/requests@2.32.3",
+        ),
+        (
+            ExternalPackageRefCategory.PACKAGE_MANAGER,
+            "purl",
+            "pkg:generic/",
+            f'externalPackageRef locator of type "purl" must conform with the regex {PURL_REGEX}, '
+            f"but is: pkg:generic/",
+        ),
+        (
+            ExternalPackageRefCategory.PACKAGE_MANAGER,
+            "purl",
+            "pkg:generic//foo",
+            f'externalPackageRef locator of type "purl" must conform with the regex {PURL_REGEX}, '
+            f"but is: pkg:generic//foo",
+        ),
+        (
+            ExternalPackageRefCategory.PACKAGE_MANAGER,
+            "purl",
+            "pkg:generic/foo?=bar",
+            f'externalPackageRef locator of type "purl" must conform with the regex {PURL_REGEX}, '
+            f"but is: pkg:generic/foo?=bar",
+        ),
+        (
+            ExternalPackageRefCategory.PACKAGE_MANAGER,
+            "purl",
+            "pkg:generic/foo?arch=",
+            f'externalPackageRef locator of type "purl" must conform with the regex {PURL_REGEX}, '
+            f"but is: pkg:generic/foo?arch=",
+        ),
+        (
+            ExternalPackageRefCategory.PACKAGE_MANAGER,
+            "purl",
+            "pkg:generic/foo ",
+            f'externalPackageRef locator of type "purl" must conform with the regex {PURL_REGEX}, '
+            f"but is: pkg:generic/foo ",
+        ),
+        (
+            ExternalPackageRefCategory.PACKAGE_MANAGER,
+            "purl",
+            "pkg:pypi/requests@2.32.3\n",
+            f'externalPackageRef locator of type "purl" must conform with the regex {PURL_REGEX}, '
+            f"but is: pkg:pypi/requests@2.32.3\n",
         ),
         (
             ExternalPackageRefCategory.PERSISTENT_ID,
