@@ -1,6 +1,9 @@
 # SPDX-FileCopyrightText: 2023 spdx contributors
 #
 # SPDX-License-Identifier: Apache-2.0
+import hashlib
+import zlib
+
 import pytest
 
 from spdx_tools.spdx.model import Checksum, ChecksumAlgorithm, File, PackageVerificationCode
@@ -26,6 +29,23 @@ def test_file_checksum_calculation(generate_test_files):
     assert checksum == "dd90903d2f566a3922979dd5e18378a075c7ed33"
     checksum = calculate_file_checksum(filepath2, ChecksumAlgorithm.SHA1)
     assert checksum == "140dc52658e2eeee3fdc4d471cce84fec7253fe3"
+
+
+@pytest.mark.parametrize(
+    "algorithm, expected_fn",
+    [
+        (ChecksumAlgorithm.BLAKE2B_256, lambda data: hashlib.blake2b(data, digest_size=32).hexdigest()),
+        (ChecksumAlgorithm.BLAKE2B_384, lambda data: hashlib.blake2b(data, digest_size=48).hexdigest()),
+        (ChecksumAlgorithm.BLAKE2B_512, lambda data: hashlib.blake2b(data, digest_size=64).hexdigest()),
+        (ChecksumAlgorithm.ADLER32, lambda data: f"{zlib.adler32(data) & 0xFFFFFFFF:08x}"),
+    ],
+)
+def test_file_checksum_calculation_blake2b_and_adler32(tmp_path, algorithm, expected_fn):
+    payload = b"spdx-checksum-" * 5000  # spans multiple 64 KiB read chunks
+    file_path = tmp_path.joinpath("multi_chunk.bin")
+    file_path.write_bytes(payload)
+
+    assert calculate_file_checksum(str(file_path), algorithm) == expected_fn(payload)
 
 
 def test_verification_code_calculation_with_predefined_checksums(generate_test_files):
