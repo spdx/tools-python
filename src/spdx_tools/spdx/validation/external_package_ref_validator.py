@@ -21,7 +21,11 @@ MAVEN_CENTRAL_REGEX = r"^[^:]+:[^:]+(:[^:]+)?$"
 NPM_REGEX = r"^[^@]+@[^@]+$"
 NUGET_REGEX = r"^[^/]+/[^/]+$"
 BOWER_REGEX = r"^[^#]+#[^#]+$"
-PURL_REGEX = r"^pkg:.+(\/.+)?\/.+(@.+)?(\?.+)?(#.+)?$"
+PURL_REGEX = (
+    r"^pkg:[A-Za-z][A-Za-z0-9.+-]*/(?:[^/@?#\s]+/)*[^/@?#\s]+"
+    r"(?:@[^?#\s]+)?(?:\?[A-Za-z][A-Za-z0-9._-]*=[^#&\s]+"
+    r"(?:&[A-Za-z][A-Za-z0-9._-]*=[^#&\s]+)*)?(?:#[^\s]+)?$"
+)
 SWH_REGEX = r"^swh:1:(snp|rel|rev|dir|cnt):[0-9a-fA-F]{40}$"
 GITOID_REGEX = r"^gitoid:(blob|tree|commit|tag):(sha1:[0-9a-fA-F]{40}|sha256:[0-9a-fA-F]{64})$"
 
@@ -109,7 +113,11 @@ def validate_against_regex(
     string_to_validate: str, reference_type: str, context: ValidationContext
 ) -> List[ValidationMessage]:
     regex = TYPE_TO_REGEX[reference_type]
-    if not re.match(regex, string_to_validate):
+    # PURL locators are validated against the whole string so a trailing
+    # newline cannot satisfy the end anchor. Other reference types retain
+    # their existing re.match semantics to avoid unrelated behaviour changes.
+    matcher = re.fullmatch if reference_type == "purl" else re.match
+    if not matcher(regex, string_to_validate):
         return [
             ValidationMessage(
                 f'externalPackageRef locator of type "{reference_type}" must conform with the regex {regex}, '
