@@ -2,11 +2,12 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-from beartype.typing import List, Optional
+from collections import defaultdict
 
-from spdx_tools.spdx.model import Document, File, Package, Relationship, RelationshipType
+from beartype.typing import Dict, List, Optional, Set, Tuple
+
+from spdx_tools.spdx.model import Document, Package, Relationship, RelationshipType
 from spdx_tools.spdx.model.relationship_filters import filter_by_type_and_origin, filter_by_type_and_target
-from spdx_tools.spdx.spdx_element_utils import get_element_type_from_spdx_id
 from spdx_tools.spdx.validation.checksum_validator import validate_checksums
 from spdx_tools.spdx.validation.external_package_ref_validator import validate_external_package_refs
 from spdx_tools.spdx.validation.license_expression_validator import (
@@ -14,9 +15,24 @@ from spdx_tools.spdx.validation.license_expression_validator import (
     validate_license_expressions,
 )
 from spdx_tools.spdx.validation.package_verification_code_validator import validate_verification_code
-from spdx_tools.spdx.validation.spdx_id_validators import validate_spdx_id
+from spdx_tools.spdx.validation.spdx_id_validators import get_set_of_all_file_spdx_ids, validate_spdx_id
 from spdx_tools.spdx.validation.uri_validators import validate_download_location, validate_url
 from spdx_tools.spdx.validation.validation_message import SpdxElementType, ValidationContext, ValidationMessage
+
+
+def group_relationships_by_origin_and_target(
+    relationships: List[Relationship],
+) -> Tuple[Dict[str, List[Relationship]], Dict[str, List[Relationship]]]:
+    """Group the relationships by origin resp. target, to look them up without scanning all of them.
+    The result is a snapshot: build it again after modifying the document."""
+    relationships_by_origin: Dict[str, List[Relationship]] = defaultdict(list)
+    relationships_by_target: Dict[str, List[Relationship]] = defaultdict(list)
+    for relationship in relationships:
+        relationships_by_origin[relationship.spdx_element_id].append(relationship)
+        if isinstance(relationship.related_spdx_element_id, str):
+            relationships_by_target[relationship.related_spdx_element_id].append(relationship)
+
+    return relationships_by_origin, relationships_by_target
 
 
 def validate_packages(
@@ -24,8 +40,21 @@ def validate_packages(
 ) -> List[ValidationMessage]:
     validation_messages: List[ValidationMessage] = []
     if document:
+        file_spdx_ids: Set[str] = get_set_of_all_file_spdx_ids(document)
+        relationships_by_origin, relationships_by_target = group_relationships_by_origin_and_target(
+            document.relationships
+        )
         for package in packages:
-            validation_messages.extend(validate_package_within_document(package, spdx_version, document))
+            validation_messages.extend(
+                validate_package_within_document(
+                    package,
+                    spdx_version,
+                    document,
+                    file_spdx_ids=file_spdx_ids,
+                    relationships_by_origin=relationships_by_origin,
+                    relationships_by_target=relationships_by_target,
+                )
+            )
     else:
         for package in packages:
             validation_messages.extend(validate_package(package, spdx_version))
@@ -34,7 +63,12 @@ def validate_packages(
 
 
 def validate_package_within_document(
-    package: Package, spdx_version: str, document: Document
+    package: Package,
+    spdx_version: str,
+    document: Document,
+    file_spdx_ids: Optional[Set[str]] = None,
+    relationships_by_origin: Optional[Dict[str, List[Relationship]]] = None,
+    relationships_by_target: Optional[Dict[str, List[Relationship]]] = None,
 ) -> List[ValidationMessage]:
     validation_messages: List[ValidationMessage] = []
     context = ValidationContext(
@@ -48,22 +82,30 @@ def validate_package_within_document(
         validation_messages.append(ValidationMessage(message, context))
 
     if not package.files_analyzed:
+        if file_spdx_ids is None:
+            file_spdx_ids = get_set_of_all_file_spdx_ids(document)
+        if relationships_by_origin is None or relationships_by_target is None:
+            relationships_by_origin, relationships_by_target = group_relationships_by_origin_and_target(
+                document.relationships
+            )
+
         package_contains_relationships = filter_by_type_and_origin(
-            document.relationships, RelationshipType.CONTAINS, package.spdx_id
+            relationships_by_origin.get(package.spdx_id, []), RelationshipType.CONTAINS, package.spdx_id
         )
         package_contains_file_relationships = [
             relationship
             for relationship in package_contains_relationships
-            if get_element_type_from_spdx_id(relationship.related_spdx_element_id, document) == File
+            if isinstance(relationship.related_spdx_element_id, str)
+            and relationship.related_spdx_element_id in file_spdx_ids
         ]
 
         contained_in_package_relationships = filter_by_type_and_target(
-            document.relationships, RelationshipType.CONTAINED_BY, package.spdx_id
+            relationships_by_target.get(package.spdx_id, []), RelationshipType.CONTAINED_BY, package.spdx_id
         )
         file_contained_in_package_relationships = [
             relationship
             for relationship in contained_in_package_relationships
-            if get_element_type_from_spdx_id(relationship.spdx_element_id, document) == File
+            if relationship.spdx_element_id in file_spdx_ids
         ]
 
         combined_relationships: List[Relationship] = (
