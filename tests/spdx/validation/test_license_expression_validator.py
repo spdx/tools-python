@@ -10,6 +10,7 @@ from license_expression import LicenseExpression
 
 from spdx_tools.common.spdx_licensing import spdx_licensing
 from spdx_tools.spdx.model import Document, SpdxNoAssertion, SpdxNone
+from spdx_tools.spdx.validation.document_validator import validate_full_spdx_document
 from spdx_tools.spdx.validation.license_expression_validator import (
     validate_license_expression,
     validate_license_expressions,
@@ -28,6 +29,7 @@ EXTERNAL_DOCUMENT_ID = external_document_ref_fixture().document_ref_id
         FIXTURE_LICENSE_ID,
         f"GPL-2.0-only with GPL-CC-1.0 and {FIXTURE_LICENSE_ID} with 389-exception or Beerware",
         f"{EXTERNAL_DOCUMENT_ID}:LicenseRef-007",
+        f"{EXTERNAL_DOCUMENT_ID}:LicenseRef-scancode-ws-policy-specification",
     ],
 )
 def test_valid_license_expression(expression_string):
@@ -159,6 +161,11 @@ def test_invalid_license_expression_with_invalid_exceptions(expression_string, e
             'Did not find the external document reference "DocumentRef-unknown" in the SPDX document. '
             "From the external license reference DocumentRef-unknown:LicenseRef-1.",
         ),
+        (
+            "DocumentRef-unknown:LicenseRef-scancode-ws-policy-specification",
+            'Did not find the external document reference "DocumentRef-unknown" in the SPDX document. '
+            "From the external license reference DocumentRef-unknown:LicenseRef-scancode-ws-policy-specification.",
+        ),
     ],
 )
 def test_invalid_license_expression_with_external_reference(expression_string, expected_message):
@@ -173,3 +180,44 @@ def test_invalid_license_expression_with_external_reference(expression_string, e
     expected_messages = [ValidationMessage(expected_message, context)]
 
     assert validation_messages == expected_messages
+
+
+@pytest.mark.parametrize("license_id", ["LicenseRef-scancode-ws-policy-specification", "LicenseRef-custom-test"])
+@pytest.mark.parametrize(
+    "expression_template", ["{}", "MIT AND ({} OR Apache-2.0)", "{} WITH Classpath-exception-2.0"]
+)
+@pytest.mark.parametrize("has_definition", [False, True])
+def test_local_license_reference_requires_definition(license_id, expression_template, has_definition):
+    document = document_fixture(extracted_licensing_info=[])
+    if has_definition:
+        document.extracted_licensing_info.append(extracted_licensing_info_fixture(license_id=license_id))
+    expression = spdx_licensing.parse(expression_template.format(license_id))
+
+    messages = validate_license_expression(expression, document, parent_id="SPDXRef-File")
+
+    if has_definition:
+        assert messages == []
+    else:
+        assert len(messages) == 1
+        assert messages[0].validation_message.startswith(f"Unrecognized license reference: {license_id}.")
+        assert messages[0].context.parent_id == "SPDXRef-File"
+
+
+@pytest.mark.parametrize("element_collection", ["packages", "files", "snippets"])
+@pytest.mark.parametrize("has_definition", [False, True])
+def test_full_document_checks_known_local_license_reference(element_collection, has_definition):
+    license_id = "LicenseRef-scancode-ws-policy-specification"
+    document = document_fixture()
+    element = getattr(document, element_collection)[0]
+    element.license_concluded = spdx_licensing.parse(license_id)
+    if has_definition:
+        document.extracted_licensing_info.append(extracted_licensing_info_fixture(license_id=license_id))
+
+    messages = validate_full_spdx_document(document)
+
+    if has_definition:
+        assert messages == []
+    else:
+        assert len(messages) == 1
+        assert messages[0].validation_message.startswith(f"Unrecognized license reference: {license_id}.")
+        assert messages[0].context.parent_id == element.spdx_id
