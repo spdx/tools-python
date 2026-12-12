@@ -28,6 +28,8 @@ EXTERNAL_DOCUMENT_ID = external_document_ref_fixture().document_ref_id
         FIXTURE_LICENSE_ID,
         f"GPL-2.0-only with GPL-CC-1.0 and {FIXTURE_LICENSE_ID} with 389-exception or Beerware",
         f"{EXTERNAL_DOCUMENT_ID}:LicenseRef-007",
+        "Apache-1.0+",
+        "Apache-1.0+ AND MIT",
     ],
 )
 def test_valid_license_expression(expression_string):
@@ -38,6 +40,24 @@ def test_valid_license_expression(expression_string):
     )
 
     assert validation_messages == []
+
+
+@pytest.mark.parametrize(
+    "expression_string, invalid_token",
+    [
+        ("Foo-1.0+", "Foo-1.0+"),
+        ("LicenseRef-1+", "LicenseRef-1+"),
+        ("GPL-2.0-only WITH Classpath-exception-2.0+", "Classpath-exception-2.0+"),
+    ],
+)
+def test_plus_is_only_valid_after_a_listed_license_id(expression_string, invalid_token):
+    document: Document = document_fixture()
+    license_expression: LicenseExpression = spdx_licensing.parse(expression_string)
+    validation_messages: List[ValidationMessage] = validate_license_expression(
+        license_expression, document, parent_id="SPDXRef-File"
+    )
+
+    assert any(invalid_token in message.validation_message for message in validation_messages)
 
 
 @pytest.mark.parametrize("expression", [SpdxNone(), SpdxNoAssertion()])
