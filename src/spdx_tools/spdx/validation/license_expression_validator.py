@@ -25,6 +25,14 @@ def validate_license_expressions(
     return validation_messages
 
 
+def _is_or_later_of_listed_license(token: str) -> bool:
+    # SPDX allows a "+" after any ID from the license list, but the licensing library only knows the listed IDs.
+    if not token.endswith("+"):
+        return False
+    symbol = spdx_licensing.known_symbols_lowercase.get(token[:-1].lower())
+    return symbol is not None and not symbol.is_exception
+
+
 def validate_license_expression(
     license_expression: Optional[Union[LicenseExpression, SpdxNoAssertion, SpdxNone]],
     document: Document,
@@ -43,6 +51,8 @@ def validate_license_expression(
     license_ref_ids: List[str] = [license_ref.license_id for license_ref in document.extracted_licensing_info]
 
     for non_spdx_token in spdx_licensing.validate(license_expression).invalid_symbols:
+        if _is_or_later_of_listed_license(non_spdx_token):
+            continue
         if ":" in non_spdx_token:
             split_token: List[str] = non_spdx_token.split(":")
             if len(split_token) != 2:
