@@ -42,7 +42,14 @@ def validate_license_expression(
     validation_messages = []
     license_ref_ids: List[str] = [license_ref.license_id for license_ref in document.extracted_licensing_info]
 
-    for non_spdx_token in spdx_licensing.validate(license_expression).invalid_symbols:
+    non_spdx_tokens = spdx_licensing.validate(license_expression).invalid_symbols
+    # The licensing database also recognizes some LicenseRef identifiers, but their
+    # definitions must still be present in the SPDX document.
+    for license_key in spdx_licensing.license_keys(license_expression):
+        if license_key.startswith("LicenseRef-") and license_key not in non_spdx_tokens:
+            non_spdx_tokens.append(license_key)
+
+    for non_spdx_token in non_spdx_tokens:
         if ":" in non_spdx_token:
             split_token: List[str] = non_spdx_token.split(":")
             if len(split_token) != 2:
