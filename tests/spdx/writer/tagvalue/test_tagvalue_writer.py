@@ -4,6 +4,7 @@
 
 import os
 from datetime import datetime
+from io import StringIO
 from unittest.mock import MagicMock, call, mock_open, patch
 
 import pytest
@@ -23,7 +24,7 @@ from spdx_tools.spdx.model import (
 )
 from spdx_tools.spdx.parser.tagvalue import tagvalue_parser
 from spdx_tools.spdx.writer.tagvalue.tagvalue_writer import write_document, write_document_to_file
-from tests.spdx.fixtures import checksum_fixture, document_fixture
+from tests.spdx.fixtures import checksum_fixture, document_fixture, file_fixture, package_fixture
 
 
 @pytest.fixture
@@ -219,3 +220,29 @@ def test_same_file_in_multiple_packages():
             call("\n"),
         ]
     )
+
+
+@pytest.mark.parametrize(
+    "source, relation, target",
+    [
+        ("SPDXRef-B", RelationshipType.CONTAINS, "SPDXRef-File"),
+        ("SPDXRef-File", RelationshipType.CONTAINED_BY, "SPDXRef-B"),
+    ],
+)
+def test_shared_file_preserves_commented_relationship_once(source, relation, target):
+    document = document_fixture(
+        packages=[package_fixture(spdx_id="SPDXRef-A"), package_fixture(spdx_id="SPDXRef-B")],
+        files=[file_fixture(spdx_id="SPDXRef-File")],
+        relationships=[
+            Relationship("SPDXRef-A", RelationshipType.CONTAINS, "SPDXRef-File"),
+            Relationship(source, relation, target, comment="Shared file"),
+        ],
+    )
+    output = StringIO()
+    write_document(document, output)
+
+    lines = output.getvalue().splitlines()
+    assert [line for line in lines if line.startswith("Relationship:")] == [
+        f"Relationship: {source} {relation.name} {target}"
+    ]
+    assert lines.count("RelationshipComment: Shared file") == 1

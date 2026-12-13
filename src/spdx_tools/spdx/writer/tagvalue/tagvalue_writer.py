@@ -67,6 +67,17 @@ def write_document(document: Document, text_output: TextIO):
                     file_ids_with_contained_snippets[file.spdx_id], write_snippet, text_output, with_separator=True
                 )
 
+    explicit_containment = set()
+    for relationship in relationships_to_write:
+        source = relationship.spdx_element_id
+        target = relationship.related_spdx_element_id
+        if not isinstance(target, str):
+            continue
+        if relationship.relationship_type == RelationshipType.CONTAINS:
+            explicit_containment.add((source, target))
+        elif relationship.relationship_type == RelationshipType.CONTAINED_BY:
+            explicit_containment.add((target, source))
+
     already_written_file_ids = []  # a file can belong to multiple packages but must appear only once
     for package in document.packages:
         write_package(package, text_output)
@@ -74,6 +85,8 @@ def write_document(document: Document, text_output: TextIO):
         if package.spdx_id in contained_files_by_package_id:
             for file in contained_files_by_package_id[package.spdx_id]:
                 if file.spdx_id in already_written_file_ids:
+                    if (package.spdx_id, file.spdx_id) in explicit_containment:
+                        continue
                     relationships_to_write.append(
                         Relationship(package.spdx_id, RelationshipType.CONTAINS, file.spdx_id)
                     )
