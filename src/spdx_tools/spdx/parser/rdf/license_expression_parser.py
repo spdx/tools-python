@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2023 spdx contributors
 #
 # SPDX-License-Identifier: Apache-2.0
-from beartype.typing import Optional, Union
+from beartype.typing import Callable, List, Optional, Union
 from license_expression import LicenseExpression
 from rdflib import RDF, Graph
 from rdflib.term import BNode, Identifier, Node, URIRef
@@ -36,12 +36,12 @@ def parse_license_expression(
         members = []
         for _, _, member_node in graph.triples((license_expression_node, SPDX_NAMESPACE.member, None)):
             members.append(parse_license_expression(member_node, graph, doc_namespace, logger))
-        return spdx_licensing.AND(*members)
+        return _combine_members(members, spdx_licensing.AND)
     if node_type == SPDX_NAMESPACE.DisjunctiveLicenseSet:
         members = []
         for _, _, member_node in graph.triples((license_expression_node, SPDX_NAMESPACE.member, None)):
             members.append(parse_license_expression(member_node, graph, doc_namespace, logger))
-        return spdx_licensing.OR(*members)
+        return _combine_members(members, spdx_licensing.OR)
     if node_type == SPDX_NAMESPACE.WithExceptionOperator:
         license_expression = parse_license_expression(
             graph.value(license_expression_node, SPDX_NAMESPACE.member), graph, doc_namespace, logger
@@ -54,6 +54,14 @@ def parse_license_expression(
         expression = f"{license_expression} WITH {exception}"
 
     return spdx_licensing.parse(expression)
+
+
+def _combine_members(members: List[LicenseExpression], combine: Callable[..., LicenseExpression]):
+    # AND/OR reject fewer than two members, but sets with a single member exist in files written by earlier versions
+    # (e.g. for "MIT OR MIT"), so keep the sole member. As before, a set without members yields no expression.
+    if len(members) > 1:
+        return combine(*members)
+    return members[0] if members else None
 
 
 def parse_license_exception(exception_node: Identifier, graph: Graph, logger) -> str:

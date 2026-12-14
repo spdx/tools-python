@@ -103,6 +103,41 @@ def test_license_expression_parser_disjunctive_set_with_nested_conjunctive_set()
 
 
 @pytest.mark.parametrize(
+    "set_type", [SPDX_NAMESPACE.ConjunctiveLicenseSet, SPDX_NAMESPACE.DisjunctiveLicenseSet], ids=["AND", "OR"]
+)
+def test_license_expression_parser_set_with_single_member(set_type):
+    graph = Graph()
+    license_set = _license_set_node(graph, set_type, URIRef("http://spdx.org/licenses/MIT"))
+
+    license_expression = parse_license_expression(license_set, graph, "https://some.namespace#")
+
+    assert license_expression == spdx_licensing.parse("MIT")
+
+
+@pytest.mark.parametrize(
+    "set_type", [SPDX_NAMESPACE.ConjunctiveLicenseSet, SPDX_NAMESPACE.DisjunctiveLicenseSet], ids=["AND", "OR"]
+)
+def test_license_expression_parser_set_without_members(set_type):
+    graph = Graph()
+    license_set = _license_set_node(graph, set_type)
+
+    assert parse_license_expression(license_set, graph, "https://some.namespace#") is None
+
+
+def test_license_expression_parser_nested_set_with_single_member():
+    # (MIT OR MIT) AND Apache-2.0, where the inner set only has one member
+    graph = Graph()
+    inner_set = _license_set_node(graph, SPDX_NAMESPACE.DisjunctiveLicenseSet, URIRef("http://spdx.org/licenses/MIT"))
+    outer_set = _license_set_node(
+        graph, SPDX_NAMESPACE.ConjunctiveLicenseSet, inner_set, URIRef("http://spdx.org/licenses/Apache-2.0")
+    )
+
+    license_expression = parse_license_expression(outer_set, graph, "https://some.namespace#")
+
+    assert license_expression == spdx_licensing.parse("MIT AND Apache-2.0")
+
+
+@pytest.mark.parametrize(
     "expression",
     [
         "MIT",
@@ -116,6 +151,12 @@ def test_license_expression_parser_disjunctive_set_with_nested_conjunctive_set()
         "(MIT OR Apache-2.0) AND (GPL-2.0-only OR BSD-3-Clause)",
         "(MIT AND Apache-2.0) OR (GPL-2.0-only AND BSD-3-Clause)",
         "(MIT WITH Classpath-exception-2.0) AND (Apache-2.0 OR BSD-3-Clause)",
+        # the writer emits a set with a single member for these, so existing files contain such sets
+        "MIT OR MIT",
+        "MIT AND MIT",
+        "(MIT OR MIT) AND Apache-2.0",
+        "MIT AND (Apache-2.0 OR Apache-2.0)",
+        "(MIT AND MIT) OR (Apache-2.0 AND Apache-2.0)",
     ],
 )
 def test_license_expression_round_trip_through_rdf_graph(expression):
@@ -129,4 +170,5 @@ def test_license_expression_round_trip_through_rdf_graph(expression):
 
     parsed_expression = parse_license_expression(license_expression_node, graph, "https://some.namespace#")
 
-    assert parsed_expression == original_expression
+    # the writer drops repeated licenses within a set (e.g. "MIT OR MIT"), so compare the simplified expressions
+    assert parsed_expression.simplify() == original_expression.simplify()
