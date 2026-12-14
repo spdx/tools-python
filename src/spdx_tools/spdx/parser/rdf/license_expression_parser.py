@@ -30,16 +30,18 @@ def parse_license_expression(
         return spdx_licensing.parse(expression)
 
     node_type = graph.value(license_expression_node, RDF.type)
+    # Build the combined expression from the parsed members instead of joining their string forms: a nested
+    # conjunctive/disjunctive set would otherwise lose its parentheses and be re-parsed with different precedence.
     if node_type == SPDX_NAMESPACE.ConjunctiveLicenseSet:
         members = []
         for _, _, member_node in graph.triples((license_expression_node, SPDX_NAMESPACE.member, None)):
             members.append(parse_license_expression(member_node, graph, doc_namespace, logger))
-        expression = " AND ".join([str(member) for member in members])
+        return spdx_licensing.AND(*members)
     if node_type == SPDX_NAMESPACE.DisjunctiveLicenseSet:
         members = []
         for _, _, member_node in graph.triples((license_expression_node, SPDX_NAMESPACE.member, None)):
             members.append(parse_license_expression(member_node, graph, doc_namespace, logger))
-        expression = " OR ".join([str(member) for member in members])
+        return spdx_licensing.OR(*members)
     if node_type == SPDX_NAMESPACE.WithExceptionOperator:
         license_expression = parse_license_expression(
             graph.value(license_expression_node, SPDX_NAMESPACE.member), graph, doc_namespace, logger
