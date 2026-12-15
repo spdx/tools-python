@@ -5,7 +5,7 @@ import os
 from unittest import TestCase
 
 import pytest
-from rdflib import RDF, BNode, Graph, Literal, URIRef
+from rdflib import DOAP, RDF, BNode, Graph, Literal, URIRef
 
 from spdx_tools.common.spdx_licensing import spdx_licensing
 from spdx_tools.spdx.model import (
@@ -17,10 +17,14 @@ from spdx_tools.spdx.model import (
     PackagePurpose,
     PackageVerificationCode,
     SpdxNoAssertion,
+    SpdxNone,
 )
 from spdx_tools.spdx.parser.error import SPDXParsingError
 from spdx_tools.spdx.parser.rdf.package_parser import parse_external_package_ref, parse_package
+from spdx_tools.spdx.parser.rdf.rdf_parser import parse_from_file
 from spdx_tools.spdx.rdfschema.namespace import SPDX_NAMESPACE
+from spdx_tools.spdx.writer.rdf.rdf_writer import write_document_to_file
+from tests.spdx.fixtures import document_fixture, package_fixture
 
 
 def test_package_parser():
@@ -60,6 +64,39 @@ def test_package_parser():
     assert package.primary_package_purpose == PackagePurpose.SOURCE
     assert package.supplier == Actor(ActorType.PERSON, "supplierName", "some@mail.com")
     assert package.originator == Actor(ActorType.PERSON, "originatorName", "some@mail.com")
+
+
+@pytest.mark.parametrize(
+    "homepage,expected_homepage",
+    [
+        (Literal("NOASSERTION"), SpdxNoAssertion()),
+        (Literal("NONE"), SpdxNone()),
+        (SPDX_NAMESPACE.noassertion, SpdxNoAssertion()),
+        (SPDX_NAMESPACE.none, SpdxNone()),
+    ],
+)
+def test_parse_package_homepage_no_assertion_or_none(homepage, expected_homepage):
+    graph = Graph().parse(os.path.join(os.path.dirname(__file__), "data/file_to_test_rdf_parser.rdf.xml"))
+    package_node = graph.value(predicate=RDF.type, object=SPDX_NAMESPACE.Package)
+    doc_namespace = "https://some.namespace"
+    graph.set((package_node, DOAP.homepage, homepage))
+
+    package = parse_package(package_node, graph, doc_namespace)
+
+    assert package.homepage == expected_homepage
+
+
+@pytest.mark.parametrize(
+    "homepage", ["https://homepage.com", SpdxNoAssertion(), SpdxNone()], ids=["url", "noassertion", "none"]
+)
+def test_package_homepage_round_trip(homepage, tmp_path):
+    document = document_fixture(packages=[package_fixture(homepage=homepage)])
+    file_name = str(tmp_path / "document.rdf.xml")
+    write_document_to_file(document, file_name)
+
+    parsed_document = parse_from_file(file_name)
+
+    assert parsed_document.packages[0].homepage == homepage
 
 
 @pytest.mark.parametrize(
