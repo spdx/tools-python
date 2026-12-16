@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2022 spdx contributors
 #
 # SPDX-License-Identifier: Apache-2.0
-from beartype.typing import Any, Callable, Dict, List, Optional
+from beartype.typing import Any, Callable, List, Optional
 
 from spdx_tools.spdx.model import SpdxNoAssertion, SpdxNone
 from spdx_tools.spdx.parser.error import SPDXParsingError
@@ -21,12 +21,13 @@ def parse_field_or_log_error(
     parsing_method: Callable = lambda x: x,
     default: Any | None = None,
     field_is_list: bool = False,
+    expect_dict: bool = False,
 ) -> Any:
     if not field:
         return default
     try:
         if field_is_list:
-            return parse_list_of_elements(field, parsing_method)
+            return parse_list_of_elements(field, parsing_method, expect_dict=expect_dict)
         else:
             return parsing_method(field)
     except SPDXParsingError as err:
@@ -65,11 +66,22 @@ def parse_field_or_no_assertion(field: Optional[str], method_for_field: Callable
         return method_for_field(field)
 
 
-def parse_list_of_elements(list_of_elements: List[Dict], method_to_parse_element: Callable, logger=None) -> List[Any]:
+def parse_list_of_elements(
+    list_of_elements: List[Any],
+    method_to_parse_element: Callable,
+    logger: Optional[Logger] = None,
+    expect_dict: bool = True,
+) -> List[Any]:
     if not logger:
         logger = Logger()
+    if not isinstance(list_of_elements, list):
+        logger.append(f"Expected a list, but got {type(list_of_elements).__name__}.")
+        raise_parsing_error_if_logger_has_messages(logger)
     parsed_elements = []
     for element_dict in list_of_elements:
+        if expect_dict and not isinstance(element_dict, dict):
+            logger.append(f"Expected a dict, but got {type(element_dict).__name__}: {element_dict!r}")
+            continue
         parsed_elements = append_parsed_field_or_log_error(
             logger, parsed_elements, element_dict, method_to_parse_element
         )
