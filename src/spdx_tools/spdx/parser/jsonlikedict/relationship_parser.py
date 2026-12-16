@@ -29,7 +29,9 @@ class RelationshipParser:
         relationships = []
         relationship_dicts: List[Dict] = input_doc_dict.get("relationships", [])
         relationships.extend(
-            parse_field_or_log_error(self.logger, relationship_dicts, self.parse_relationship, [], True)
+            parse_field_or_log_error(
+                self.logger, relationship_dicts, self.parse_relationship, [], True, expect_dict=True
+            )
         )
 
         document_describes: List[str] = delete_duplicates_from_list(input_doc_dict.get("documentDescribes", []))
@@ -136,7 +138,11 @@ class RelationshipParser:
         # assume existing relationships are stripped of comments
         logger = Logger()
         contains_relationships = []
+        if not isinstance(package_dicts, list):
+            return contains_relationships
         for package in package_dicts:
+            if not isinstance(package, dict):
+                continue
             package_spdx_id: Optional[str] = package.get("SPDXID")
             contained_files: List[str] = delete_duplicates_from_list(package.get("hasFiles", []))
             if not contained_files:

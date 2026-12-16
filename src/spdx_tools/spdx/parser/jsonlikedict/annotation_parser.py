@@ -47,7 +47,11 @@ class AnnotationParser:
         return annotations
 
     def parse_annotations_from_object(self, annotations: List[Annotation], element_list: List[Dict]):
+        if not isinstance(element_list, list):
+            return
         for element in element_list:
+            if not isinstance(element, dict):
+                continue
             element_spdx_id: Optional[str] = element.get("SPDXID")
             element_annotations: List[Dict] = element.get("annotations", [])
             annotations.extend(
@@ -57,6 +61,7 @@ class AnnotationParser:
                     lambda y: self.parse_annotation(y, spdx_id=element_spdx_id),
                     [],
                     True,
+                    expect_dict=True,
                 )
             )
 
