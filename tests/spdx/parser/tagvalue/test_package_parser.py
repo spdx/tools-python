@@ -125,9 +125,9 @@ def test_parse_package():
         ),
         (
             f"SPDXID:{DOCUMENT_SPDX_ID}\nPackageName: TestPackage\nSPDXID:SPDXRef-Package\n"
-            "PackageDownloadLocation: download.com\nFilesAnalyzed: FALSE",
+            "PackageDownloadLocation: download.com\nFilesAnalyzed: maybe",
             "Error while parsing Package: "
-            '[\'The value of FilesAnalyzed must be either "true" or "false", but is: FALSE\']',
+            '[\'The value of FilesAnalyzed must be either "true" or "false", but is: maybe\']',
         ),
     ],
 )
@@ -138,3 +138,28 @@ def test_parse_invalid_package(package_str, expected_message):
         parser.parse(package_str)
 
     assert expected_message in err.value.get_messages()[0]
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [("true", True), ("false", False), ("True", True), ("FALSE", False)],
+)
+def test_parse_files_analyzed_is_case_insensitive(value, expected, caplog):
+    parser = Parser()
+    package_str = "\n".join(
+        [
+            f"SPDXID:{DOCUMENT_SPDX_ID}",
+            "PackageName: TestPackage",
+            "SPDXID:SPDXRef-Package",
+            "PackageDownloadLocation: download.com",
+            f"FilesAnalyzed: {value}",
+        ]
+    )
+
+    document = parser.parse(DOCUMENT_STR + "\n" + package_str)
+
+    assert document.packages[0].files_analyzed is expected
+    if value in ("true", "false"):
+        assert "FilesAnalyzed" not in caplog.text
+    else:
+        assert "FilesAnalyzed" in caplog.text
