@@ -11,6 +11,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import logging
 import re
 
 from beartype.typing import Any, Dict, List
@@ -436,10 +437,13 @@ class Parser:
         if "files_analyzed" in self.current_element:
             self.current_element["logger"].append(f"Multiple values for {p[1]} found. Line: {p.lineno(1)}")
             return
-        if p[2] == "true":
-            self.current_element["files_analyzed"] = True
-        elif p[2] == "false":
-            self.current_element["files_analyzed"] = False
+        if p[2].lower() in ("true", "false"):
+            if p[2] not in ("true", "false"):
+                logging.warning(
+                    f'The value of FilesAnalyzed should be written in lower case ("true" or "false"), '
+                    f"but is: {p[2]}. Line: {p.lineno(1)}"
+                )
+            self.current_element["files_analyzed"] = p[2].lower() == "true"
         else:
             self.current_element["logger"].append(
                 f'The value of FilesAnalyzed must be either "true" or "false", but is: {p[2]}'
