@@ -5,6 +5,7 @@ from datetime import datetime
 from unittest import TestCase
 
 import pytest
+from license_expression import LicenseSymbol, Licensing
 
 from spdx_tools.common.spdx_licensing import spdx_licensing
 from spdx_tools.spdx.constants import DOCUMENT_SPDX_ID
@@ -138,3 +139,22 @@ def test_parse_invalid_package(package_str, expected_message):
         parser.parse(package_str)
 
     assert expected_message in err.value.get_messages()[0]
+
+
+def test_parse_package_with_custom_licensing():
+    custom_licensing = Licensing(symbols=[LicenseSymbol("Custom-1.0")])
+    parser = Parser(custom_licensing)
+    package_str = "\n".join(
+        [
+            "PackageName: Test",
+            "SPDXID: SPDXRef-Package",
+            "PackageDownloadLocation: http://example.com/test",
+            "FilesAnalyzed: false",
+            "PackageLicenseDeclared: Custom-1.0",
+            "PackageCopyrightText: <text>none</text>",
+        ]
+    )
+
+    document = parser.parse("\n".join([DOCUMENT_STR, package_str]))
+
+    assert document.packages[0].license_declared == custom_licensing.parse("Custom-1.0")

@@ -23,10 +23,10 @@ class FileParser:
     checksum_parser: ChecksumParser
     license_expression_parser: LicenseExpressionParser
 
-    def __init__(self):
+    def __init__(self, licensing=None):
         self.logger = Logger()
         self.checksum_parser = ChecksumParser()
-        self.license_expression_parser = LicenseExpressionParser()
+        self.license_expression_parser = LicenseExpressionParser(licensing)
 
     def parse_file(self, file_dict: Dict) -> Optional[File]:
         logger = Logger()

@@ -33,7 +33,7 @@ from spdx_tools.spdx.parser.rdf.license_expression_parser import parse_license_e
 from spdx_tools.spdx.rdfschema.namespace import REFERENCE_NAMESPACE, SPDX_NAMESPACE
 
 
-def parse_package(package_node: Union[URIRef, BNode], graph: Graph, doc_namespace: str) -> Package:
+def parse_package(package_node: Union[URIRef, BNode], graph: Graph, doc_namespace: str, licensing=None) -> Package:
     logger = Logger()
     spdx_id = parse_spdx_id(package_node, doc_namespace, graph)
     name = parse_literal(logger, graph, package_node, SPDX_NAMESPACE.name)
@@ -74,14 +74,14 @@ def parse_package(package_node: Union[URIRef, BNode], graph: Graph, doc_namespac
         graph,
         package_node,
         SPDX_NAMESPACE.licenseConcluded,
-        parsing_method=lambda x: parse_license_expression(x, graph, doc_namespace, logger),
+        parsing_method=lambda x: parse_license_expression(x, graph, doc_namespace, logger, licensing),
     )
     license_declared = parse_literal_or_no_assertion_or_none(
         logger,
         graph,
         package_node,
         SPDX_NAMESPACE.licenseDeclared,
-        parsing_method=lambda x: parse_license_expression(x, graph, doc_namespace, logger),
+        parsing_method=lambda x: parse_license_expression(x, graph, doc_namespace, logger, licensing),
     )
     license_info_from_files = []
     for _, _, license_info_from_files_node in graph.triples((package_node, SPDX_NAMESPACE.licenseInfoFromFiles, None)):
@@ -89,7 +89,7 @@ def parse_package(package_node: Union[URIRef, BNode], graph: Graph, doc_namespac
             get_correctly_typed_value(
                 logger,
                 license_info_from_files_node,
-                lambda x: parse_license_expression(x, graph, doc_namespace, logger),
+                lambda x: parse_license_expression(x, graph, doc_namespace, logger, licensing),
             )
         )
     license_comment = parse_literal(logger, graph, package_node, SPDX_NAMESPACE.licenseComments)

@@ -13,11 +13,12 @@
 
 import re
 
-from beartype.typing import Any, Dict, List
-from license_expression import ExpressionError, get_spdx_licensing
+from beartype.typing import Any, Dict, List, Optional
+from license_expression import ExpressionError, Licensing
 from ply import yacc
 from ply.yacc import LRParser
 
+from spdx_tools.common.spdx_licensing import spdx_licensing
 from spdx_tools.spdx.datetime_conversions import datetime_from_str
 from spdx_tools.spdx.model import (
     Annotation,
@@ -83,7 +84,8 @@ class Parser:
     lex: SPDXLexer
     yacc: LRParser
 
-    def __init__(self, **kwargs):
+    def __init__(self, licensing: Optional[Licensing] = None, **kwargs):
+        self.licensing = licensing or spdx_licensing
         self.tokens = SPDXLexer.tokens
         self.logger = Logger()
         self.current_element = {"logger": Logger()}
@@ -237,7 +239,7 @@ class Parser:
     @grammar_rule("license_or_no_assertion_or_none : LINE")
     def p_license(self, p):
         try:
-            p[0] = get_spdx_licensing().parse(p[1])
+            p[0] = self.licensing.parse(p[1])
         except ExpressionError as err:
             error_message = f"Error while parsing license expression: {p[1]}"
             if err.args:

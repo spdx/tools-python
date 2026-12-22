@@ -24,7 +24,7 @@ from spdx_tools.spdx.parser.rdf.license_expression_parser import parse_license_e
 from spdx_tools.spdx.rdfschema.namespace import SPDX_NAMESPACE
 
 
-def parse_file(file_node: Union[URIRef, BNode], graph: Graph, doc_namespace: str) -> File:
+def parse_file(file_node: Union[URIRef, BNode], graph: Graph, doc_namespace: str, licensing=None) -> File:
     logger = Logger()
     spdx_id = parse_spdx_id(file_node, doc_namespace, graph)
     name = parse_literal(logger, graph, file_node, SPDX_NAMESPACE.fileName)
@@ -44,7 +44,7 @@ def parse_file(file_node: Union[URIRef, BNode], graph: Graph, doc_namespace: str
         graph,
         file_node,
         SPDX_NAMESPACE.licenseConcluded,
-        parsing_method=lambda x: parse_license_expression(x, graph, doc_namespace, logger),
+        parsing_method=lambda x: parse_license_expression(x, graph, doc_namespace, logger, licensing),
     )
     license_info_in_file = []
     for _, _, license_info_from_files_node in graph.triples((file_node, SPDX_NAMESPACE.licenseInfoInFile, None)):
@@ -52,7 +52,7 @@ def parse_file(file_node: Union[URIRef, BNode], graph: Graph, doc_namespace: str
             get_correctly_typed_value(
                 logger,
                 license_info_from_files_node,
-                lambda x: parse_license_expression(x, graph, doc_namespace, logger),
+                lambda x: parse_license_expression(x, graph, doc_namespace, logger, licensing),
             )
         )
     license_comment = parse_literal(logger, graph, file_node, SPDX_NAMESPACE.licenseComments)

@@ -15,12 +15,12 @@ from spdx_tools.spdx.validation.validation_message import SpdxElementType, Valid
 
 
 def validate_files(
-    files: List[File], spdx_version: str, document: Optional[Document] = None
+    files: List[File], spdx_version: str, document: Optional[Document] = None, licensing=None
 ) -> List[ValidationMessage]:
     validation_messages = []
     if document:
         for file in files:
-            validation_messages.extend(validate_file_within_document(file, spdx_version, document))
+            validation_messages.extend(validate_file_within_document(file, spdx_version, document, licensing))
     else:
         for file in files:
             validation_messages.extend(validate_file(file, spdx_version))
@@ -28,7 +28,9 @@ def validate_files(
     return validation_messages
 
 
-def validate_file_within_document(file: File, spdx_version: str, document: Document) -> List[ValidationMessage]:
+def validate_file_within_document(
+    file: File, spdx_version: str, document: Document, licensing=None
+) -> List[ValidationMessage]:
     validation_messages: List[ValidationMessage] = []
     context = ValidationContext(
         spdx_id=file.spdx_id,
@@ -40,9 +42,13 @@ def validate_file_within_document(file: File, spdx_version: str, document: Docum
     for message in validate_spdx_id(file.spdx_id, document):
         validation_messages.append(ValidationMessage(message, context))
 
-    validation_messages.extend(validate_license_expression(file.license_concluded, document, file.spdx_id))
+    validation_messages.extend(
+        validate_license_expression(file.license_concluded, document, file.spdx_id, licensing=licensing)
+    )
 
-    validation_messages.extend(validate_license_expressions(file.license_info_in_file, document, file.spdx_id))
+    validation_messages.extend(
+        validate_license_expressions(file.license_info_in_file, document, file.spdx_id, licensing)
+    )
 
     validation_messages.extend(validate_file(file, spdx_version, context))
 

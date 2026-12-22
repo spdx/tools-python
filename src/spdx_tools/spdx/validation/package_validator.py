@@ -20,12 +20,12 @@ from spdx_tools.spdx.validation.validation_message import SpdxElementType, Valid
 
 
 def validate_packages(
-    packages: List[Package], spdx_version: str, document: Optional[Document] = None
+    packages: List[Package], spdx_version: str, document: Optional[Document] = None, licensing=None
 ) -> List[ValidationMessage]:
     validation_messages: List[ValidationMessage] = []
     if document:
         for package in packages:
-            validation_messages.extend(validate_package_within_document(package, spdx_version, document))
+            validation_messages.extend(validate_package_within_document(package, spdx_version, document, licensing))
     else:
         for package in packages:
             validation_messages.extend(validate_package(package, spdx_version))
@@ -34,7 +34,7 @@ def validate_packages(
 
 
 def validate_package_within_document(
-    package: Package, spdx_version: str, document: Document
+    package: Package, spdx_version: str, document: Document, licensing=None
 ) -> List[ValidationMessage]:
     validation_messages: List[ValidationMessage] = []
     context = ValidationContext(
@@ -78,7 +78,9 @@ def validate_package_within_document(
                 )
             )
 
-    validation_messages.extend(validate_license_expression(package.license_concluded, document, package.spdx_id))
+    validation_messages.extend(
+        validate_license_expression(package.license_concluded, document, package.spdx_id, licensing=licensing)
+    )
 
     license_info_from_files = package.license_info_from_files
     if license_info_from_files:
@@ -92,10 +94,12 @@ def validate_package_within_document(
             )
         else:
             validation_messages.extend(
-                validate_license_expressions(license_info_from_files, document, package.spdx_id)
+                validate_license_expressions(license_info_from_files, document, package.spdx_id, licensing)
             )
 
-    validation_messages.extend(validate_license_expression(package.license_declared, document, package.spdx_id))
+    validation_messages.extend(
+        validate_license_expression(package.license_declared, document, package.spdx_id, licensing=licensing)
+    )
 
     validation_messages.extend(validate_package(package, spdx_version, context))
 

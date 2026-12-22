@@ -26,7 +26,7 @@ from spdx_tools.spdx.parser.rdf.license_expression_parser import parse_license_e
 from spdx_tools.spdx.rdfschema.namespace import POINTER_NAMESPACE, SPDX_NAMESPACE
 
 
-def parse_snippet(snippet_node: Union[URIRef, BNode], graph: Graph, doc_namespace: str) -> Snippet:
+def parse_snippet(snippet_node: Union[URIRef, BNode], graph: Graph, doc_namespace: str, licensing=None) -> Snippet:
     logger = Logger()
     spdx_id = parse_spdx_id(snippet_node, doc_namespace, graph)
     file_spdx_id_uri = get_value_from_graph(
@@ -46,7 +46,7 @@ def parse_snippet(snippet_node: Union[URIRef, BNode], graph: Graph, doc_namespac
         graph,
         snippet_node,
         SPDX_NAMESPACE.licenseConcluded,
-        parsing_method=lambda x: parse_license_expression(x, graph, doc_namespace, logger),
+        parsing_method=lambda x: parse_license_expression(x, graph, doc_namespace, logger, licensing),
     )
     license_info_in_snippet = []
     for _, _, license_info_in_snippet_node in graph.triples((snippet_node, SPDX_NAMESPACE.licenseInfoInSnippet, None)):
@@ -54,7 +54,7 @@ def parse_snippet(snippet_node: Union[URIRef, BNode], graph: Graph, doc_namespac
             get_correctly_typed_value(
                 logger,
                 license_info_in_snippet_node,
-                lambda x: parse_license_expression(x, graph, doc_namespace, logger),
+                lambda x: parse_license_expression(x, graph, doc_namespace, logger, licensing),
             )
         )
     license_comment = parse_literal(logger, graph, snippet_node, SPDX_NAMESPACE.licenseComments)

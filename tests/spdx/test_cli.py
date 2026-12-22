@@ -55,6 +55,25 @@ def test_cli_with_system_exit_code_1(options):
     assert result.exit_code == 1
 
 
+def test_cli_with_custom_license_database():
+    from pathlib import Path
+
+    import license_expression
+
+    index_path = Path(license_expression.__file__).parent / "data" / "scancode-licensedb-index.json"
+    runner = CliRunner()
+    options = (
+        "-i",
+        str(resources.files("tests.spdx.data").joinpath("SPDXJSONExample-v2.3.spdx.json")),
+        "--license-database",
+        str(index_path),
+    )
+
+    result = runner.invoke(main, options)
+
+    assert result.exit_code == 0
+
+
 @pytest.mark.parametrize(
     "options",
     [

@@ -26,9 +26,9 @@ class SnippetParser:
     logger: Logger
     license_expression_parser = LicenseExpressionParser
 
-    def __init__(self):
+    def __init__(self, licensing=None):
         self.logger = Logger()
-        self.license_expression_parser = LicenseExpressionParser()
+        self.license_expression_parser = LicenseExpressionParser(licensing)
 
     def parse_snippet(self, snippet_dict: Dict) -> Snippet:
         logger = Logger()
