@@ -4,8 +4,9 @@
 from unittest import TestCase
 
 import pytest
+from license_expression import LicenseSymbol, Licensing
 
-from spdx_tools.common.spdx_licensing import spdx_licensing
+from spdx_tools.common.spdx_licensing import get_licensing, spdx_licensing
 from spdx_tools.spdx.model import SpdxNoAssertion, SpdxNone
 from spdx_tools.spdx.parser.error import SPDXParsingError
 from spdx_tools.spdx.parser.jsonlikedict.license_expression_parser import LicenseExpressionParser
@@ -50,3 +51,26 @@ def test_parse_invalid_license_expression(invalid_license_expression, expected_m
         license_expression_parser.parse_license_expression(invalid_license_expression)
 
     TestCase().assertCountEqual(err.value.get_messages(), expected_message)
+
+
+def test_parse_license_expression_with_custom_licensing():
+    custom_licensing = Licensing(symbols=[LicenseSymbol("Custom-1.0")])
+    license_expression_parser = LicenseExpressionParser(custom_licensing)
+
+    license_expression = license_expression_parser.parse_license_expression("Custom-1.0")
+
+    assert license_expression == custom_licensing.parse("Custom-1.0")
+    assert license_expression_parser.licensing.validate(license_expression).invalid_symbols == []
+    assert spdx_licensing.validate(license_expression).invalid_symbols == ["Custom-1.0"]
+
+
+def test_get_licensing_returns_default_or_custom_database_licensing():
+    assert get_licensing() is spdx_licensing
+
+    from pathlib import Path
+
+    import license_expression
+
+    index_path = Path(license_expression.__file__).parent / "data" / "scancode-licensedb-index.json"
+    custom_licensing = get_licensing(str(index_path))
+    assert custom_licensing.parse("MIT") == spdx_licensing.parse("MIT")

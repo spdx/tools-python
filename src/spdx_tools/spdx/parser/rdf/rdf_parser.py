@@ -22,16 +22,16 @@ from spdx_tools.spdx.parser.rdf.snippet_parser import parse_snippet
 from spdx_tools.spdx.rdfschema.namespace import SPDX_NAMESPACE
 
 
-def parse_from_file(file_name: str, encoding: str = "utf-8") -> Document:
+def parse_from_file(file_name: str, encoding: str = "utf-8", licensing=None) -> Document:
     graph = Graph()
     with open(file_name, encoding=encoding) as file:
         graph.parse(file, format="xml")
 
-    document: Document = translate_graph_to_document(graph)
+    document: Document = translate_graph_to_document(graph, licensing)
     return document
 
 
-def translate_graph_to_document(graph: Graph) -> Document:
+def translate_graph_to_document(graph: Graph, licensing=None) -> Document:
     parsed_fields: Dict[str, Any] = dict()
     logger = Logger()
     creation_info, doc_node = parse_creation_info(graph)
@@ -46,7 +46,7 @@ def translate_graph_to_document(graph: Graph) -> Document:
         elements = []
         for element_node, _, _ in get_correctly_typed_triples(logger, graph, *triple):
             try:
-                elements.append(parsing_method(element_node, graph, creation_info.document_namespace))
+                elements.append(parsing_method(element_node, graph, creation_info.document_namespace, licensing))
             except SPDXParsingError as err:
                 logger.extend(err.get_messages())
         parsed_fields[element] = elements

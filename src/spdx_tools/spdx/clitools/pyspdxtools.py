@@ -22,6 +22,7 @@ import click
 from beartype.typing import List
 from yaml.scanner import ScannerError
 
+from spdx_tools.common.spdx_licensing import get_licensing
 from spdx_tools.spdx.graph_generation import export_graph_from_document
 from spdx_tools.spdx.model import Document
 from spdx_tools.spdx.parser.error import SPDXParsingError
@@ -48,6 +49,13 @@ from spdx_tools.spdx.writer.write_anything import write_file
 )
 @click.option("--novalidation", is_flag=True, help="Don't validate the provided document.")
 @click.option(
+    "--license-database",
+    type=click.Path(exists=True),
+    default=None,
+    help="Path to a custom license database index file (JSON) to use for parsing and validation "
+    "instead of the bundled SPDX license list.",
+)
+@click.option(
     "--graph",
     is_flag=True,
     default=False,
@@ -55,14 +63,15 @@ from spdx_tools.spdx.writer.write_anything import write_file
     "The generated graph is saved to the file specified with --outfile. "
     "Note: You need to install the optional dependencies 'networkx' and 'pygraphviz' for this feature.",
 )
-def main(infile: str, outfile: str, version: str, novalidation: bool, graph: bool):
+def main(infile: str, outfile: str, version: str, novalidation: bool, license_database: str, graph: bool):
     """
     CLI-tool for validating SPDX documents and converting between RDF, TAG-VALUE, JSON, YAML and XML formats.
     Formats are determined by the file endings.
     To use, run: 'pyspdxtools --infile <input file name> --outfile <output file name>'
     """
     try:
-        document: Document = parse_file(infile)
+        licensing = get_licensing(license_database)
+        document: Document = parse_file(infile, licensing=licensing)
 
         if not novalidation:
             if not version:
@@ -72,7 +81,7 @@ def main(infile: str, outfile: str, version: str, novalidation: bool, graph: boo
                 logging.error(f"This tool only supports SPDX versions SPDX-2.2 and SPDX-2.3, but got: {version}")
                 sys.exit(1)
 
-            validation_messages: List[ValidationMessage] = validate_full_spdx_document(document, version)
+            validation_messages: List[ValidationMessage] = validate_full_spdx_document(document, version, licensing)
             if validation_messages:
                 log_string = "\n".join(
                     ["The document is invalid. The following issues have been found:"]

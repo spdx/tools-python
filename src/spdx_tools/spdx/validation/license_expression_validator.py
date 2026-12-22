@@ -12,7 +12,10 @@ from spdx_tools.spdx.validation.validation_message import SpdxElementType, Valid
 
 
 def validate_license_expressions(
-    license_expressions: List[Union[LicenseExpression, SpdxNoAssertion, SpdxNone]], document: Document, parent_id: str
+    license_expressions: List[Union[LicenseExpression, SpdxNoAssertion, SpdxNone]],
+    document: Document,
+    parent_id: str,
+    licensing=None,
 ) -> List[ValidationMessage]:
     context = ValidationContext(
         parent_id=parent_id, element_type=SpdxElementType.LICENSE_EXPRESSION, full_element=license_expressions
@@ -20,7 +23,9 @@ def validate_license_expressions(
     validation_messages = []
 
     for license_expression in license_expressions:
-        validation_messages.extend(validate_license_expression(license_expression, document, parent_id, context))
+        validation_messages.extend(
+            validate_license_expression(license_expression, document, parent_id, context, licensing)
+        )
 
     return validation_messages
 
@@ -30,7 +35,9 @@ def validate_license_expression(
     document: Document,
     parent_id: str,
     context: ValidationContext | None = None,
+    licensing=None,
 ) -> List[ValidationMessage]:
+    licensing = licensing or spdx_licensing
     if license_expression in [SpdxNoAssertion(), SpdxNone(), None]:
         return []
 
@@ -42,7 +49,7 @@ def validate_license_expression(
     validation_messages = []
     license_ref_ids: List[str] = [license_ref.license_id for license_ref in document.extracted_licensing_info]
 
-    for non_spdx_token in spdx_licensing.validate(license_expression).invalid_symbols:
+    for non_spdx_token in licensing.validate(license_expression).invalid_symbols:
         if ":" in non_spdx_token:
             split_token: List[str] = non_spdx_token.split(":")
             if len(split_token) != 2:
@@ -82,7 +89,7 @@ def validate_license_expression(
             )
 
     try:
-        spdx_licensing.parse(str(license_expression), validate=True, strict=True)
+        licensing.parse(str(license_expression), validate=True, strict=True)
     except ExpressionParseError as err:
         # This error is raised when an exception symbol is used as a license symbol and vice versa.
         # So far, it only catches the first such error in the provided string.

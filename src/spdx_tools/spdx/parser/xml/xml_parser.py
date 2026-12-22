@@ -36,7 +36,7 @@ LIST_LIKE_FIELDS = [
 ]
 
 
-def parse_from_file(file_name: str, encoding: str = "utf-8") -> Document:
+def parse_from_file(file_name: str, encoding: str = "utf-8", licensing=None) -> Document:
     with open(file_name, encoding=encoding) as file:
         parsed_xml: Dict = xmltodict.parse(file.read(), encoding="utf-8")
 
@@ -45,7 +45,7 @@ def parse_from_file(file_name: str, encoding: str = "utf-8") -> Document:
     if not input_doc_as_dict:
         raise SPDXParsingError(['Did not find the XML top level tag "Document".'])
 
-    return JsonLikeDictParser().parse(input_doc_as_dict)
+    return JsonLikeDictParser(licensing).parse(input_doc_as_dict)
 
 
 def _fix_list_like_fields(data: Any) -> Any:

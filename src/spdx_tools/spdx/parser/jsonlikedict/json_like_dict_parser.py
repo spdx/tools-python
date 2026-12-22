@@ -30,12 +30,12 @@ class JsonLikeDictParser:
     relationship_parser: RelationshipParser
     annotation_parser: AnnotationParser
 
-    def __init__(self):
+    def __init__(self, licensing=None):
         self.logger = Logger()
         self.creation_info_parser = CreationInfoParser()
-        self.package_parser = PackageParser()
-        self.file_parser = FileParser()
-        self.snippet_parser = SnippetParser()
+        self.package_parser = PackageParser(licensing)
+        self.file_parser = FileParser(licensing)
+        self.snippet_parser = SnippetParser(licensing)
         self.extracted_licensing_info_parser = ExtractedLicensingInfoParser()
         self.relationship_parser = RelationshipParser()
         self.annotation_parser = AnnotationParser()

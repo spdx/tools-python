@@ -16,7 +16,9 @@ from spdx_tools.spdx.validation.spdx_id_validators import get_list_of_all_spdx_i
 from spdx_tools.spdx.validation.validation_message import SpdxElementType, ValidationContext, ValidationMessage
 
 
-def validate_full_spdx_document(document: Document, spdx_version: str | None = None) -> List[ValidationMessage]:
+def validate_full_spdx_document(
+    document: Document, spdx_version: str | None = None, licensing=None
+) -> List[ValidationMessage]:
     validation_messages: List[ValidationMessage] = []
 
     # SPDX version validation has to happen here because subsequent validators rely on it
@@ -54,9 +56,9 @@ def validate_full_spdx_document(document: Document, spdx_version: str | None = N
         return validation_messages
 
     validation_messages.extend(validate_creation_info(document.creation_info, spdx_version))
-    validation_messages.extend(validate_packages(document.packages, spdx_version, document))
-    validation_messages.extend(validate_files(document.files, spdx_version, document))
-    validation_messages.extend(validate_snippets(document.snippets, spdx_version, document))
+    validation_messages.extend(validate_packages(document.packages, spdx_version, document, licensing))
+    validation_messages.extend(validate_files(document.files, spdx_version, document, licensing))
+    validation_messages.extend(validate_snippets(document.snippets, spdx_version, document, licensing))
     validation_messages.extend(validate_annotations(document.annotations, document))
     validation_messages.extend(validate_relationships(document.relationships, spdx_version, document))
     validation_messages.extend(validate_extracted_licensing_infos(document.extracted_licensing_info))

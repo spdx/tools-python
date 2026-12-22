@@ -28,8 +28,8 @@ def remove_json_control_chars_hook(pairs: list) -> dict:
     return {k: remove_control_chars_from_value(v) for k, v in pairs}
 
 
-def parse_from_file(file_name: str, encoding: str = "utf-8") -> Document:
+def parse_from_file(file_name: str, encoding: str = "utf-8", licensing=None) -> Document:
     with open(file_name, encoding=encoding) as file:
         input_doc_as_dict: Dict = json.load(file, object_pairs_hook=remove_json_control_chars_hook)
 
-    return JsonLikeDictParser().parse(input_doc_as_dict)
+    return JsonLikeDictParser(licensing).parse(input_doc_as_dict)

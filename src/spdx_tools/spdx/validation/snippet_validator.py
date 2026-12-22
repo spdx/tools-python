@@ -14,12 +14,12 @@ from spdx_tools.spdx.validation.validation_message import SpdxElementType, Valid
 
 
 def validate_snippets(
-    snippets: List[Snippet], spdx_version: str, document: Optional[Document] = None
+    snippets: List[Snippet], spdx_version: str, document: Optional[Document] = None, licensing=None
 ) -> List[ValidationMessage]:
     validation_messages = []
     if document:
         for snippet in snippets:
-            validation_messages.extend(validate_snippet_within_document(snippet, spdx_version, document))
+            validation_messages.extend(validate_snippet_within_document(snippet, spdx_version, document, licensing))
     else:
         for snippet in snippets:
             validation_messages.extend(validate_snippet(snippet, spdx_version))
@@ -28,7 +28,7 @@ def validate_snippets(
 
 
 def validate_snippet_within_document(
-    snippet: Snippet, spdx_version: str, document: Document
+    snippet: Snippet, spdx_version: str, document: Document, licensing=None
 ) -> List[ValidationMessage]:
     validation_messages: List[ValidationMessage] = []
     context = ValidationContext(
@@ -46,10 +46,12 @@ def validate_snippet_within_document(
     for message in messages:
         validation_messages.append(ValidationMessage(message, context))
 
-    validation_messages.extend(validate_license_expression(snippet.license_concluded, document, snippet.spdx_id))
+    validation_messages.extend(
+        validate_license_expression(snippet.license_concluded, document, snippet.spdx_id, licensing=licensing)
+    )
 
     validation_messages.extend(
-        validate_license_expressions(snippet.license_info_in_snippet, document, snippet.spdx_id)
+        validate_license_expressions(snippet.license_info_in_snippet, document, snippet.spdx_id, licensing)
     )
 
     validation_messages.extend(validate_snippet(snippet, spdx_version, context))

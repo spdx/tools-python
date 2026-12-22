@@ -6,7 +6,7 @@ from typing import List
 from unittest import TestCase
 
 import pytest
-from license_expression import LicenseExpression
+from license_expression import LicenseExpression, LicenseSymbol, Licensing
 
 from spdx_tools.common.spdx_licensing import spdx_licensing
 from spdx_tools.spdx.model import Document, SpdxNoAssertion, SpdxNone
@@ -173,3 +173,17 @@ def test_invalid_license_expression_with_external_reference(expression_string, e
     expected_messages = [ValidationMessage(expected_message, context)]
 
     assert validation_messages == expected_messages
+
+
+def test_validate_license_expression_with_custom_licensing():
+    document: Document = document_fixture()
+    custom_licensing = Licensing(symbols=[LicenseSymbol("Custom-1.0")])
+    license_expression = custom_licensing.parse("Custom-1.0")
+
+    validation_messages = validate_license_expression(
+        license_expression, document, parent_id="SPDXRef-File", licensing=custom_licensing
+    )
+    assert validation_messages == []
+
+    default_messages = validate_license_expression(license_expression, document, parent_id="SPDXRef-File")
+    assert default_messages != []

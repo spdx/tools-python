@@ -4,12 +4,13 @@
 import os
 from unittest import TestCase
 
-from rdflib import RDF, Graph
+from license_expression import LicenseSymbol, Licensing
+from rdflib import RDF, Graph, URIRef
 
 from spdx_tools.common.spdx_licensing import spdx_licensing
 from spdx_tools.spdx.parser.rdf import rdf_parser
 from spdx_tools.spdx.parser.rdf.license_expression_parser import parse_license_expression
-from spdx_tools.spdx.rdfschema.namespace import SPDX_NAMESPACE
+from spdx_tools.spdx.rdfschema.namespace import LICENSE_NAMESPACE, SPDX_NAMESPACE
 
 
 def test_license_expression_parser():
@@ -46,3 +47,12 @@ def test_license_expression_parser_with_coupled_licenses():
     )
 
     assert files_by_spdx_id["SPDXRef-JenaLib"].license_concluded == spdx_licensing.parse("LicenseRef-1")
+
+
+def test_license_expression_parser_with_custom_licensing():
+    custom_licensing = Licensing(symbols=[LicenseSymbol("Custom-1.0")])
+    node = URIRef(f"{LICENSE_NAMESPACE}Custom-1.0")
+
+    license_expression = parse_license_expression(node, Graph(), "https://some.namespace#", licensing=custom_licensing)
+
+    assert license_expression == custom_licensing.parse("Custom-1.0")

@@ -41,10 +41,10 @@ class PackageParser:
     checksum_parser: ChecksumParser
     license_expression_parser: LicenseExpressionParser
 
-    def __init__(self):
+    def __init__(self, licensing=None):
         self.actor_parser = ActorParser()
         self.checksum_parser = ChecksumParser()
-        self.license_expression_parser = LicenseExpressionParser()
+        self.license_expression_parser = LicenseExpressionParser(licensing)
         self.logger = Logger()
 
     def parse_package(self, package_dict: Dict) -> Package:

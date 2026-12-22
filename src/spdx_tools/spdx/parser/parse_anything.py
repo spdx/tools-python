@@ -20,7 +20,7 @@ from spdx_tools.spdx.parser.xml import xml_parser
 from spdx_tools.spdx.parser.yaml import yaml_parser
 
 
-def parse_file(file_name: str, encoding: str = "utf-8") -> Document:
+def parse_file(file_name: str, encoding: str = "utf-8", licensing=None) -> Document:
     if encoding != "utf-8":
         logging.warning(
             "It's recommended to use the UTF-8 encoding for any SPDX file. Consider changing the encoding of the file."
@@ -28,12 +28,12 @@ def parse_file(file_name: str, encoding: str = "utf-8") -> Document:
 
     input_format = file_name_to_format(file_name)
     if input_format == FileFormat.RDF_XML:
-        return rdf_parser.parse_from_file(file_name, encoding)
+        return rdf_parser.parse_from_file(file_name, encoding, licensing)
     elif input_format == FileFormat.TAG_VALUE:
-        return tagvalue_parser.parse_from_file(file_name, encoding)
+        return tagvalue_parser.parse_from_file(file_name, encoding, licensing)
     elif input_format == FileFormat.JSON:
-        return json_parser.parse_from_file(file_name, encoding)
+        return json_parser.parse_from_file(file_name, encoding, licensing)
     elif input_format == FileFormat.XML:
-        return xml_parser.parse_from_file(file_name, encoding)
+        return xml_parser.parse_from_file(file_name, encoding, licensing)
     elif input_format == FileFormat.YAML:
-        return yaml_parser.parse_from_file(file_name, encoding)
+        return yaml_parser.parse_from_file(file_name, encoding, licensing)
