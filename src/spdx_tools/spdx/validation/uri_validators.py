@@ -7,10 +7,14 @@ import re
 from beartype.typing import List
 from uritools import isabsuri, urisplit
 
+ipv4_octet_pattern = r"(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])"
+ipv4_pattern = rf"(?:{ipv4_octet_pattern}\.){{3}}{ipv4_octet_pattern}"
+domain_pattern = r"[a-z0-9]+(?:[\-\.][a-z0-9]+){0,100}\.[a-z]{2,5}"
 url_pattern = (
-    "(http:\\/\\/www\\.|https:\\/\\/www\\.|http:\\/\\/|https:\\/\\/|ssh:\\/\\/|git:\\/\\/|svn:\\/\\/|sftp:"
-    "\\/\\/|ftp:\\/\\/)?([\\w\\-.!~*'()%;:&=+$,]+@)?[a-z0-9]+([\\-\\.]{1}[a-z0-9]+){0,100}\\.[a-z]{2,5}"
-    "(:[0-9]{1,5})?(\\/.*)?"
+    r"(?:(?:http|https|ssh|git|svn|sftp|ftp)://)?"
+    r"(?:[\w\-.!~*'()%;:&=+$,]+@)?"
+    rf"(?:{domain_pattern}|{ipv4_pattern})"
+    r"(?::[0-9]{1,5})?(?:[/?#].*)?"
 )
 url_pattern_ignore_case = re.compile(url_pattern, re.IGNORECASE)
 
@@ -24,7 +28,7 @@ compiled_pattern = re.compile(download_location_pattern, re.IGNORECASE)
 
 
 def validate_url(url: str) -> List[str]:
-    if not url_pattern_ignore_case.match(url):
+    if not url_pattern_ignore_case.fullmatch(url):
         return [f"must be a valid URL, but is: {url}"]
 
     return []

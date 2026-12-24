@@ -154,3 +154,50 @@ def test_v2_2mandatory_fields():
     expected = [ValidationMessage(f"{field} is mandatory in SPDX-2.2", context) for field in mandatory_fields]
 
     TestCase().assertCountEqual(validation_messages, expected)
+
+
+@pytest.mark.parametrize(
+    "download_location, homepage",
+    [
+        ("http://127.0.0.1:4873/express/-/express-4.21.2.tgz", "http://127.0.0.1:4873/express"),
+    ],
+)
+def test_valid_package_ipv4_urls(download_location, homepage):
+    package = package_fixture(download_location=download_location, homepage=homepage)
+    assert validate_package(package, "SPDX-2.3") == []
+
+
+@pytest.mark.parametrize(
+    "download_location",
+    [
+        "http://999.999.999.999/express.tgz",
+        "http://127.0.0.256",
+    ],
+)
+def test_invalid_package_ipv4_download_location(download_location):
+    package = package_fixture(download_location=download_location)
+    context = ValidationContext(spdx_id=package.spdx_id, element_type=SpdxElementType.PACKAGE, full_element=package)
+
+    assert validate_package(package, "SPDX-2.3") == [
+        ValidationMessage(
+            f"package download_location must be a valid URL or download location according to the specification, "
+            f"but is: {download_location}",
+            context,
+        )
+    ]
+
+
+@pytest.mark.parametrize(
+    "homepage",
+    [
+        "http://999.999.999.999/express.tgz",
+        "http://127.0.0.256",
+    ],
+)
+def test_invalid_package_ipv4_homepage(homepage):
+    package = package_fixture(homepage=homepage)
+    context = ValidationContext(spdx_id=package.spdx_id, element_type=SpdxElementType.PACKAGE, full_element=package)
+
+    assert validate_package(package, "SPDX-2.3") == [
+        ValidationMessage(f"homepage must be a valid URL, but is: {homepage}", context)
+    ]
