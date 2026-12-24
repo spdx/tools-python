@@ -15,6 +15,11 @@ from spdx_tools.spdx.validation.uri_validators import validate_download_location
         "http://some.url",
         "http://ftp.gnu.org/gnu/glibc/glibc-ports-2.15.tar.gz",
         "HTTP://SOME.URL",
+        "http://127.0.0.1:4873/express/-/express-4.21.2.tgz",
+        "https://192.168.1.1/package.tar.gz",
+        "http://0.0.0.0",
+        "http://255.255.255.255:8080/path",
+        "http://10.0.0.1?foo=bar",
     ],
 )
 def test_valid_url(input_value):
@@ -24,7 +29,21 @@ def test_valid_url(input_value):
 
 
 # TODO: more negative examples: https://github.com/spdx/tools-python/issues/377
-@pytest.mark.parametrize("input_value", [":::::", "http://testurl"])
+@pytest.mark.parametrize(
+    "input_value",
+    [
+        ":::::",
+        "http://testurl",
+        "http://999.999.999.999",
+        "http://256.0.0.1",
+        "http://127.0.0.256",
+        "http://127.0.0.256/express/-/express-4.21.2.tgz",
+        "http://127.0.0.1.5",
+        "http://127.0.0.01",
+        "http://127.0.0",
+        "http://www.127.0.0.1",
+    ],
+)
 def test_invalid_url(input_value):
     assert validate_url(input_value) == [f"must be a valid URL, but is: {input_value}"]
 
@@ -81,6 +100,8 @@ def test_invalid_url(input_value):
         "bzr+http://bzr.myproject.org/MyProject/trunk@v1.0",
         "bzr+https://bzr.myproject.org/MyProject/trunk@2019#src/somefile.c",
         "BZR+HTTPS://BZR.MYPROJECT.ORG/MYPROJECT/TRUNK@2019#SRC/SOMEFILE.C",
+        "git+http://127.0.0.1:4873/org/repo.git",
+        "git+https://192.168.1.10/org/repo.git@v1.0",
     ],
 )
 def test_valid_package_download_location(input_value):
@@ -92,6 +113,9 @@ def test_valid_package_download_location(input_value):
     "input_value",
     [
         ":::::",
+        "http://999.999.999.999/express/-/express-4.21.2.tgz",
+        "http://127.0.0.256/express/-/express-4.21.2.tgz",
+        "http://127.0.0.1.5",
     ],
 )
 def test_invalid_package_download_location(input_value):

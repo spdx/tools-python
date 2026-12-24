@@ -35,6 +35,9 @@ from spdx_tools.spdx.validation.validation_message import SpdxElementType, Valid
             "https://github.com/christianlundkvist/blog/blob/master/2020_05_26_secp256k1_twist_attacks/"
             "secp256k1_twist_attacks.md",
         ),
+        (ExternalPackageRefCategory.SECURITY, "advisory", "http://127.0.0.1:8080/advisories/CVE-2020-28498"),
+        (ExternalPackageRefCategory.SECURITY, "fix", "http://192.168.1.10/fixes/commit/441b7428"),
+        (ExternalPackageRefCategory.SECURITY, "url", "http://127.0.0.1:4873/express/-/express-4.21.2.tgz"),
         (ExternalPackageRefCategory.SECURITY, "swid", "swid:2df9de35-0aff-4a86-ace6-f7dddd1ade4c"),
         (ExternalPackageRefCategory.PACKAGE_MANAGER, "maven-central", "org.apache.tomcat:tomcat:9.0.0.M4"),
         (ExternalPackageRefCategory.PACKAGE_MANAGER, "npm", "http-server@0.3.0"),
@@ -183,6 +186,25 @@ def test_invalid_external_package_ref_types(category, reference_type, locator, e
             "url",
             "http://url",
             'externalPackageRef locator of type "url" must be a valid URL, but is: http://url',
+        ),
+        (
+            ExternalPackageRefCategory.SECURITY,
+            "advisory",
+            "http://999.999.999.999/advisory",
+            'externalPackageRef locator of type "advisory" must be a valid URL, '
+            "but is: http://999.999.999.999/advisory",
+        ),
+        (
+            ExternalPackageRefCategory.SECURITY,
+            "fix",
+            "http://127.0.0.256/fix",
+            'externalPackageRef locator of type "fix" must be a valid URL, but is: http://127.0.0.256/fix',
+        ),
+        (
+            ExternalPackageRefCategory.SECURITY,
+            "url",
+            "http://127.0.0.256/express.tgz",
+            'externalPackageRef locator of type "url" must be a valid URL, but is: http://127.0.0.256/express.tgz',
         ),
         (
             ExternalPackageRefCategory.SECURITY,
