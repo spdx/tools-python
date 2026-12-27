@@ -105,7 +105,7 @@ def parse_package(package_node: Union[URIRef, BNode], graph: Graph, doc_namespac
         SPDX_NAMESPACE.primaryPackagePurpose,
         parsing_method=lambda x: parse_enum_value(x, PackagePurpose, SPDX_NAMESPACE.purpose_),
     )
-    homepage = parse_literal(logger, graph, package_node, DOAP.homepage)
+    homepage = parse_literal_or_no_assertion_or_none(logger, graph, package_node, DOAP.homepage)
     attribution_texts = []
     for _, _, attribution_text_literal in get_correctly_typed_triples(
         logger, graph, package_node, SPDX_NAMESPACE.attributionText, None
