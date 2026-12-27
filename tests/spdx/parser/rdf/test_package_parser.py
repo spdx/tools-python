@@ -73,6 +73,8 @@ def test_package_parser():
         (Literal("NONE"), SpdxNone()),
         (SPDX_NAMESPACE.noassertion, SpdxNoAssertion()),
         (SPDX_NAMESPACE.none, SpdxNone()),
+        # a literal with the URL of spdx:none is a homepage URL, not NONE
+        (Literal("http://spdx.org/rdf/terms#none"), "http://spdx.org/rdf/terms#none"),
     ],
 )
 def test_parse_package_homepage_no_assertion_or_none(homepage, expected_homepage):
