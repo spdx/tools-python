@@ -264,6 +264,13 @@ def test_parse_packages():
         parse_list_of_elements(packages_list, package_parser.parse_package)
 
 
+def test_missing_download_location_identifies_package():
+    package = {"SPDXID": "SPDXRef-Example", "name": "Example"}
+
+    with pytest.raises(SPDXParsingError, match="SPDXRef-Example.*downloadLocation"):
+        PackageParser().parse_package(package)
+
+
 def test_parse_external_ref():
     package_parser = PackageParser()
     external_ref = {"referenceType": "fix"}

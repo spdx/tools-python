@@ -69,6 +69,9 @@ class PackageParser:
             package_dict.get("downloadLocation")
         )
 
+        if "downloadLocation" not in package_dict:
+            logger.append(f"Package {spdx_id or name or '(unknown)'} is missing required field 'downloadLocation'.")
+
         external_refs: List[ExternalPackageRef] = parse_field_or_log_error(
             logger, package_dict.get("externalRefs"), self.parse_external_refs
         )
