@@ -40,7 +40,15 @@ def validate_license_expression(
         )
 
     validation_messages = []
-    license_ref_ids: List[str] = [license_ref.license_id for license_ref in document.extracted_licensing_info]
+    # Per the SPDX specification, only the variable part of a user-defined
+    # license identifier (after the "LicenseRef-" prefix) is matched
+    # case-insensitively, so "LicenseRef-Name" and "LicenseRef-name" refer
+    # to the same extracted licensing info.
+    license_ref_ids: List[str] = [
+        license_ref.license_id.removeprefix("LicenseRef-").casefold()
+        for license_ref in document.extracted_licensing_info
+        if license_ref.license_id.startswith("LicenseRef-")
+    ]
 
     for non_spdx_token in spdx_licensing.validate(license_expression).invalid_symbols:
         if ":" in non_spdx_token:
@@ -72,7 +80,10 @@ def validate_license_expression(
                         )
                     )
 
-        elif non_spdx_token not in license_ref_ids:
+        elif not (
+            non_spdx_token.startswith("LicenseRef-")
+            and non_spdx_token.removeprefix("LicenseRef-").casefold() in license_ref_ids
+        ):
             validation_messages.append(
                 ValidationMessage(
                     f"Unrecognized license reference: {non_spdx_token}. license_expression must only use IDs from the "

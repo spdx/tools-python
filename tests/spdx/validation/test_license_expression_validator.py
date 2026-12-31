@@ -40,6 +40,19 @@ def test_valid_license_expression(expression_string):
     assert validation_messages == []
 
 
+def test_license_ref_matching_is_case_insensitive():
+    # Only the part after "LicenseRef-" is case-insensitive per the SPDX
+    # specification: the fixture defines "LicenseRef-1", and a differently
+    # cased reference to an extracted license must still be recognised.
+    document: Document = document_fixture()
+    document.extracted_licensing_info[0].license_id = "LicenseRef-Case-Sensitive"
+    for expression_string in ["LicenseRef-Case-Sensitive", "LicenseRef-case-sensitive", "LicenseRef-CASE-SENSITIVE"]:
+        validation_messages: List[ValidationMessage] = validate_license_expression(
+            spdx_licensing.parse(expression_string), document, parent_id="SPDXRef-File"
+        )
+        assert validation_messages == []
+
+
 @pytest.mark.parametrize("expression", [SpdxNone(), SpdxNoAssertion()])
 def test_none_and_no_assertion(expression):
     document: Document = document_fixture()
