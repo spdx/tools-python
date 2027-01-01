@@ -7,13 +7,13 @@ from unittest import TestCase
 
 import pytest
 
-from spdx_tools.spdx.graph_generation import generate_relationship_graph_from_spdx
-from spdx_tools.spdx.model import Document, Relationship, RelationshipType
+from spdx_tools.spdx.graph_generation import export_graph_from_document, generate_relationship_graph_from_spdx
+from spdx_tools.spdx.model import Document, Relationship, RelationshipType, SpdxNoAssertion
 from spdx_tools.spdx.parser.parse_anything import parse_file
 from tests.spdx.fixtures import document_fixture, file_fixture, package_fixture
 
 try:
-    import networkx  # noqa: F401
+    import networkx as nx
 except ImportError:
     pytest.skip("Skip this module as the tests need optional dependencies to run.", allow_module_level=True)
 
@@ -132,6 +132,107 @@ def test_complete_unconnected_graph() -> None:
             ("SPDXRef-Package-B_CONTAINS", "SPDXRef-File"),
         ],
     )
+
+
+def test_generate_graph_excluding_files_minimal() -> None:
+    document = _create_minimal_document()
+
+    graph = generate_relationship_graph_from_spdx(document, exclude_files=True)
+
+    TestCase().assertCountEqual(
+        graph.nodes(),
+        [
+            "SPDXRef-DOCUMENT",
+            "SPDXRef-Package-A",
+            "SPDXRef-Package-B",
+            "SPDXRef-DOCUMENT_DESCRIBES",
+        ],
+    )
+    TestCase().assertCountEqual(
+        graph.edges(),
+        [
+            ("SPDXRef-DOCUMENT", "SPDXRef-DOCUMENT_DESCRIBES"),
+            ("SPDXRef-DOCUMENT_DESCRIBES", "SPDXRef-Package-A"),
+            ("SPDXRef-DOCUMENT_DESCRIBES", "SPDXRef-Package-B"),
+        ],
+    )
+
+
+def test_generate_graph_excluding_files_keeps_package_relationships() -> None:
+    document = _create_minimal_document()
+    document.relationships += [
+        Relationship("SPDXRef-Package-A", RelationshipType.CONTAINS, "SPDXRef-Package-B"),
+        Relationship("SPDXRef-File", RelationshipType.GENERATED_FROM, SpdxNoAssertion()),
+        Relationship("SPDXRef-File", RelationshipType.CONTAINED_BY, "SPDXRef-Package-A"),
+    ]
+
+    graph = generate_relationship_graph_from_spdx(document, exclude_files=True)
+
+    TestCase().assertCountEqual(
+        graph.nodes(),
+        [
+            "SPDXRef-DOCUMENT",
+            "SPDXRef-Package-A",
+            "SPDXRef-Package-B",
+            "SPDXRef-DOCUMENT_DESCRIBES",
+            "SPDXRef-Package-A_CONTAINS",
+        ],
+    )
+    TestCase().assertCountEqual(
+        graph.edges(),
+        [
+            ("SPDXRef-DOCUMENT", "SPDXRef-DOCUMENT_DESCRIBES"),
+            ("SPDXRef-DOCUMENT_DESCRIBES", "SPDXRef-Package-A"),
+            ("SPDXRef-DOCUMENT_DESCRIBES", "SPDXRef-Package-B"),
+            ("SPDXRef-Package-A", "SPDXRef-Package-A_CONTAINS"),
+            ("SPDXRef-Package-A_CONTAINS", "SPDXRef-Package-B"),
+        ],
+    )
+
+
+def test_generate_graph_excluding_files_from_spdx_example() -> None:
+    document = parse_file(
+        str(Path(__file__).resolve().parent.parent / "spdx" / "data" / "SPDXJSONExample-v2.3.spdx.json")
+    )
+
+    graph = generate_relationship_graph_from_spdx(document, exclude_files=True)
+
+    for file in document.files:
+        assert file.spdx_id not in graph.nodes()
+    for package in document.packages:
+        assert package.spdx_id in graph.nodes()
+    assert document.creation_info.spdx_id in graph.nodes()
+    assert "SPDXRef-DOCUMENT_DESCRIBES" in graph.nodes()
+    assert "SPDXRef-Package_DYNAMIC_LINK" in graph.nodes()
+    assert "SPDXRef-Package_CONTAINS" not in graph.nodes()
+    assert "SPDXRef-JenaLib_CONTAINS" not in graph.nodes()
+    assert "NOASSERTION" not in graph.nodes()
+
+
+@pytest.mark.parametrize("exclude_files", [False, True])
+def test_export_graph_from_document_exclude_files(monkeypatch, exclude_files: bool) -> None:
+    document = _create_minimal_document()
+    recorded = {}
+
+    class FakeAGraph:
+        def draw(self, path, prog=None):
+            recorded["path"] = path
+            recorded["prog"] = prog
+
+    def fake_to_agraph(graph):
+        recorded["graph"] = graph
+        return FakeAGraph()
+
+    monkeypatch.setattr(nx.drawing.nx_agraph, "to_agraph", fake_to_agraph)
+
+    export_graph_from_document(document, "graph.png", exclude_files=exclude_files)
+
+    assert recorded["path"] == "graph.png"
+    assert recorded["prog"] == "dot"
+    if exclude_files:
+        assert "SPDXRef-File" not in recorded["graph"].nodes()
+    else:
+        assert "SPDXRef-File" in recorded["graph"].nodes()
 
 
 def _create_minimal_document() -> Document:

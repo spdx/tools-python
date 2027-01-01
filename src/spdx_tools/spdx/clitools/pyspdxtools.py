@@ -55,7 +55,13 @@ from spdx_tools.spdx.writer.write_anything import write_file
     "The generated graph is saved to the file specified with --outfile. "
     "Note: You need to install the optional dependencies 'networkx' and 'pygraphviz' for this feature.",
 )
-def main(infile: str, outfile: str, version: str, novalidation: bool, graph: bool):
+@click.option(
+    "--exclude-files",
+    is_flag=True,
+    default=False,
+    help="Exclude files and their relationships from the generated graph. Only applies when --graph is specified.",
+)
+def main(infile: str, outfile: str, version: str, novalidation: bool, graph: bool, exclude_files: bool):
     """
     CLI-tool for validating SPDX documents and converting between RDF, TAG-VALUE, JSON, YAML and XML formats.
     Formats are determined by the file endings.
@@ -88,7 +94,7 @@ def main(infile: str, outfile: str, version: str, novalidation: bool, graph: boo
 
         elif graph:
             try:
-                export_graph_from_document(document, outfile)
+                export_graph_from_document(document, outfile, exclude_files=exclude_files)
             except ImportError:
                 logging.error(
                     "To be able to draw a relationship graph of the parsed document "

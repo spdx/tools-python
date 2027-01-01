@@ -6,6 +6,7 @@ from importlib import resources
 import pytest
 from click.testing import CliRunner
 
+from spdx_tools.spdx.clitools import pyspdxtools
 from spdx_tools.spdx.clitools.pyspdxtools import main
 
 
@@ -69,3 +70,30 @@ def test_cli_with_system_exit_code_2(options):
     result = runner.invoke(main, options)
 
     assert result.exit_code == 2
+
+
+@pytest.mark.parametrize(
+    "extra_options, expected_exclude_files",
+    [
+        ((), False),
+        (("--exclude-files",), True),
+    ],
+)
+def test_cli_graph_exclude_files(monkeypatch, extra_options, expected_exclude_files):
+    recorded = {}
+
+    def fake_export(document, outfile, exclude_files=False):
+        recorded["document"] = document
+        recorded["outfile"] = outfile
+        recorded["exclude_files"] = exclude_files
+
+    monkeypatch.setattr(pyspdxtools, "export_graph_from_document", fake_export)
+
+    runner = CliRunner()
+    input_file = str(resources.files("tests.spdx.data").joinpath("SPDXJSONExample-v2.3.spdx.json"))
+    result = runner.invoke(main, ["-i", input_file, "-o", "graph.png", "--graph", *extra_options])
+
+    assert result.exit_code == 0
+    assert recorded["document"].creation_info.spdx_id == "SPDXRef-DOCUMENT"
+    assert recorded["outfile"] == "graph.png"
+    assert recorded["exclude_files"] is expected_exclude_files

@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2023 spdx contributors
 #
 # SPDX-License-Identifier: Apache-2.0
-from beartype.typing import Dict, List, Union
+from beartype.typing import Dict, List, Set, Union
 
 from spdx_tools.spdx.model import File, Package, Snippet
 
@@ -13,27 +13,37 @@ from spdx_tools.spdx.document_utils import get_contained_spdx_elements
 from spdx_tools.spdx.model import Document, Relationship
 
 
-def export_graph_from_document(document: Document, file_name: str) -> None:
+def export_graph_from_document(document: Document, file_name: str, exclude_files: bool = False) -> None:
     from networkx.drawing import nx_agraph
 
-    graph = generate_relationship_graph_from_spdx(document)
+    graph = generate_relationship_graph_from_spdx(document, exclude_files=exclude_files)
     _color_nodes(graph)
     attributes_graph = nx_agraph.to_agraph(graph)  # convert to a pygraphviz graph
     attributes_graph.draw(file_name, prog="dot")
 
 
-def generate_relationship_graph_from_spdx(document: Document) -> DiGraph:
+def generate_relationship_graph_from_spdx(document: Document, exclude_files: bool = False) -> DiGraph:
     from networkx import DiGraph
 
     graph = DiGraph()
     graph.add_node(document.creation_info.spdx_id, element=document.creation_info)
 
+    excluded_spdx_ids: Set[str] = {file.spdx_id for file in document.files} if exclude_files else set()
     contained_elements: Dict[str, Union[Package, File, Snippet]] = get_contained_spdx_elements(document)
-    contained_element_nodes = [(spdx_id, {"element": element}) for spdx_id, element in contained_elements.items()]
+    contained_element_nodes = [
+        (spdx_id, {"element": element})
+        for spdx_id, element in contained_elements.items()
+        if spdx_id not in excluded_spdx_ids
+    ]
     graph.add_nodes_from(contained_element_nodes)
 
     relationships_by_spdx_id: Dict[str, List[Relationship]] = dict()
     for relationship in document.relationships:
+        if (
+            relationship.spdx_element_id in excluded_spdx_ids
+            or str(relationship.related_spdx_element_id) in excluded_spdx_ids
+        ):
+            continue
         relationships_by_spdx_id.setdefault(relationship.spdx_element_id, []).append(relationship)
 
     for spdx_id, relationships in relationships_by_spdx_id.items():
