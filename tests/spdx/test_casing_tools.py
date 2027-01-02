@@ -6,7 +6,17 @@ import pytest
 from spdx_tools.spdx.casing_tools import camel_case_to_snake_case, snake_case_to_camel_case
 
 
-@pytest.mark.parametrize("snake_case_str,camel_case_str", [("snake_case", "snakeCase")])
+@pytest.mark.parametrize(
+    "snake_case_str,camel_case_str",
+    [
+        ("snake_case", "snakeCase"),
+        ("", ""),
+        ("___", ""),
+        ("---", ""),
+        ("_-_", ""),
+        ("_leading_and_trailing_", "leadingAndTrailing"),
+    ],
+)
 def test_snake_case_to_camel_case(snake_case_str, camel_case_str):
     camel_case = snake_case_to_camel_case(snake_case_str)
 
