@@ -6,6 +6,8 @@ from re import sub
 
 def snake_case_to_camel_case(snake_case_string: str) -> str:
     each_word_capitalized = sub(r"[_\-]+", " ", snake_case_string).title().replace(" ", "")
+    if not each_word_capitalized:
+        return ""
     return each_word_capitalized[0].lower() + each_word_capitalized[1:]
 
 
